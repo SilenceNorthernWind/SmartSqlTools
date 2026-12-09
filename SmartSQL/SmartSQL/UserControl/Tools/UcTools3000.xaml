@@ -1,0 +1,1468 @@
+<local:BaseUserControl
+    x:Class="SmartSqlTools.UserControl.UcTools3000"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:fa="http://schemas.fontawesome.io/icons/"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:local="clr-namespace:SmartSqlTools.UserControl"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    d:DesignHeight="450"
+    d:DesignWidth="800"
+    mc:Ignorable="d">
+    <Border
+        Margin="5"
+        Background="White"
+        CornerRadius="8">
+        <Grid Margin="18">
+            <Grid
+                Height="40"
+                Margin="0,-5,0,0"
+                VerticalAlignment="Top"
+                Background="#f9f9f9">
+                <StackPanel Orientation="Horizontal">
+                    <fa:FontAwesome
+                        Margin="10,0,0,0"
+                        VerticalAlignment="Center"
+                        Foreground="#5c6b77"
+                        Icon="Cubes" />
+                    <TextBlock
+                        Margin="5,0,0,0"
+                        VerticalAlignment="Center"
+                        Foreground="#5c6b77">
+                        本地助手
+                    </TextBlock>
+                    <TextBlock
+                        Margin="5,0,0,0"
+                        VerticalAlignment="Center"
+                        Foreground="#5c6b77">
+                        /
+                    </TextBlock>
+                    <TextBlock
+                        Margin="5,0,0,0"
+                        VerticalAlignment="Center"
+                        Foreground="#5c6b77">
+                        Tools3000 本地助手
+                    </TextBlock>
+                </StackPanel>
+
+                <TextBlock
+                    Margin="10,10,10,0"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Top"
+                    Style="{StaticResource TextBlockSubTitleBold}"
+                    Text="Tools3000 本地助手" />
+                <Button
+                    x:Name="BtnReturn"
+                    Width="60"
+                    Height="28"
+                    Margin="0,0,8,0"
+                    HorizontalAlignment="Right"
+                    BorderThickness="0.4"
+                    Click="BtnReturn_Click"
+                    Content="返回"
+                    Cursor="Hand" />
+            </Grid>
+
+            <TabControl
+                x:Name="TabMain"
+                Margin="0,45,0,0"
+                Background="Transparent"
+                BorderThickness="0">
+
+                <!--  剪贴板历史  -->
+                <TabItem Header="剪贴板历史">
+                    <Grid Margin="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <WrapPanel
+                            Grid.Row="0"
+                            Margin="0,0,0,8"
+                            VerticalAlignment="Center">
+                            <TextBox
+                                x:Name="SearchClip"
+                                Width="170"
+                                Height="28"
+                                Margin="0,0,8,0"
+                                VerticalContentAlignment="Center"
+                                TextChanged="SearchClip_TextChanged"
+                                hc:InfoElement.Placeholder="搜索剪贴板内容" />
+                            <Button
+                                Width="54"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnRefreshClip_Click"
+                                Content="刷新"
+                                Cursor="Hand" />
+                            <Button
+                                Width="62"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnCopyClip_Click"
+                                Content="复制所选"
+                                Cursor="Hand" />
+                            <Button
+                                Width="62"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnDeleteClip_Click"
+                                Content="删除所选"
+                                Cursor="Hand" />
+                            <Button
+                                Width="58"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnClearClip_Click"
+                                Content="清空"
+                                Cursor="Hand" />
+                            <Button
+                                Width="70"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnExportClipExcel_Click"
+                                Content="Excel"
+                                Cursor="Hand" />
+                            <Button
+                                Width="86"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnExportClipMarkdown_Click"
+                                Content="Markdown"
+                                Cursor="Hand" />
+                            <CheckBox
+                                x:Name="ChkClipMonitor"
+                                Margin="2,0,10,0"
+                                VerticalAlignment="Center"
+                                Checked="ChkClipMonitor_Checked"
+                                Content="监听剪贴板"
+                                Unchecked="ChkClipMonitor_Unchecked" />
+                            <TextBlock
+                                x:Name="TextClipStatus"
+                                VerticalAlignment="Center"
+                                FontSize="11"
+                                Foreground="#9aa5b1" />
+                        </WrapPanel>
+
+                        <DataGrid
+                            x:Name="GridClip"
+                            Grid.Row="1"
+                            AutoGenerateColumns="False"
+                            Background="White"
+                            BorderThickness="0"
+                            CanUserAddRows="False"
+                            CanUserDeleteRows="False"
+                            CellEditEnding="GridClip_CellEditEnding"
+                            GridLinesVisibility="Horizontal"
+                            HeadersVisibility="Column"
+                            RowHeight="26"
+                            SelectionMode="Single"
+                            ToolTip="双击“标签 / 备注”单元格即可编辑并自动保存">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="46" Header="收藏">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                Click="ClipFavorite_Click"
+                                                IsChecked="{Binding IsFavorite, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn
+                                    Width="50"
+                                    Binding="{Binding TypeText}"
+                                    Header="类型"
+                                    IsReadOnly="True" />
+                                <DataGridTextColumn
+                                    Width="110"
+                                    Binding="{Binding CreateTimeText}"
+                                    Header="时间"
+                                    IsReadOnly="True" />
+                                <DataGridTextColumn
+                                    Width="*"
+                                    Binding="{Binding Preview}"
+                                    Header="内容"
+                                    IsReadOnly="True" />
+                                <DataGridTextColumn
+                                    Width="100"
+                                    Binding="{Binding Tags, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    Header="标签" />
+                                <DataGridTextColumn
+                                    Width="120"
+                                    Binding="{Binding Remark, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    Header="备注" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </TabItem>
+
+                <!--  文件索引  -->
+                <TabItem Header="文件索引">
+                    <Grid Margin="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox
+                                x:Name="TextFileRoot"
+                                Height="28"
+                                VerticalContentAlignment="Center"
+                                hc:InfoElement.Placeholder="索引目录，例如 C:\ 或 D:\Docs" />
+                            <StackPanel
+                                Grid.Column="1"
+                                Orientation="Horizontal">
+                                <Button
+                                    Width="80"
+                                    Height="28"
+                                    Margin="6,0,0,0"
+                                    Click="BtnPickFileRoot_Click"
+                                    Content="选择目录"
+                                    Cursor="Hand" />
+                                <Button
+                                    x:Name="BtnIndexFile"
+                                    Width="86"
+                                    Height="28"
+                                    Margin="6,0,0,0"
+                                    Click="BtnIndexFile_Click"
+                                    Content="建立索引"
+                                    Cursor="Hand"
+                                    Style="{StaticResource ButtonPrimary}" />
+                                <Button
+                                    x:Name="BtnStopFileIndex"
+                                    Width="60"
+                                    Height="28"
+                                    Margin="6,0,0,0"
+                                    Click="BtnStopIndex_Click"
+                                    Content="停止"
+                                    Cursor="Hand"
+                                    IsEnabled="False" />
+                                <CheckBox
+                                    x:Name="ChkContentIndex"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Content="正文索引"
+                                    ToolTip="提取文本类文件与 docx 正文写入 FTS5，数量与体积在设置中限制" />
+                            </StackPanel>
+                        </Grid>
+                        <WrapPanel
+                            Grid.Row="1"
+                            Margin="0,0,0,8"
+                            VerticalAlignment="Center">
+                            <TextBox
+                                x:Name="SearchFile"
+                                Width="170"
+                                Height="28"
+                                Margin="0,0,8,0"
+                                VerticalContentAlignment="Center"
+                                TextChanged="SearchFile_TextChanged"
+                                hc:InfoElement.Placeholder="搜索文件名 / 路径 / 正文" />
+                            <CheckBox
+                                x:Name="ChkContentSearch"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Content="正文搜索"
+                                ToolTip="关键词至少 3 个字符，使用 FTS5 trigram 检索正文" />
+                            <Button
+                                Width="54"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnRefreshFile_Click"
+                                Content="刷新"
+                                Cursor="Hand" />
+                            <Button
+                                Width="86"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnOpenFile_Click"
+                                Content="打开位置"
+                                Cursor="Hand" />
+                            <Button
+                                Width="62"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnDeleteFile_Click"
+                                Content="删除所选"
+                                Cursor="Hand" />
+                            <Button
+                                Width="70"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnExportFileExcel_Click"
+                                Content="Excel"
+                                Cursor="Hand" />
+                            <Button
+                                Width="86"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnExportFileMarkdown_Click"
+                                Content="Markdown"
+                                Cursor="Hand" />
+                            <TextBlock
+                                x:Name="TextFileStatus"
+                                VerticalAlignment="Center"
+                                FontSize="11"
+                                Foreground="#9aa5b1" />
+                        </WrapPanel>
+
+                        <DataGrid
+                            x:Name="GridFile"
+                            Grid.Row="2"
+                            AutoGenerateColumns="False"
+                            Background="White"
+                            BorderThickness="0"
+                            CanUserAddRows="False"
+                            CanUserDeleteRows="False"
+                            CellEditEnding="GridFile_CellEditEnding"
+                            GridLinesVisibility="Horizontal"
+                            HeadersVisibility="Column"
+                            PreviewKeyDown="GridFile_PreviewKeyDown"
+                            RowHeight="26"
+                            SelectionMode="Single"
+                            ToolTip="双击“标签 / 备注”编辑并自动保存；选中后按空格预览文件">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="46" Header="收藏">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                Click="IndexFavorite_Click"
+                                                IsChecked="{Binding IsFavorite, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn
+                                    Width="180"
+                                    Binding="{Binding FileName}"
+                                    Header="文件名"
+                                    IsReadOnly="True" />
+                                <DataGridTextColumn
+                                    Width="70"
+                                    Binding="{Binding SizeText}"
+                                    Header="大小"
+                                    IsReadOnly="True" />
+                                <DataGridTextColumn
+                                    Width="110"
+                                    Binding="{Binding ModifiedText}"
+                                    Header="修改时间"
+                                    IsReadOnly="True" />
+                                <DataGridTextColumn
+                                    Width="*"
+                                    Binding="{Binding FullPath}"
+                                    Header="路径"
+                                    IsReadOnly="True" />
+                                <DataGridTextColumn
+                                    Width="90"
+                                    Binding="{Binding Tags, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    Header="标签" />
+                                <DataGridTextColumn
+                                    Width="110"
+                                    Binding="{Binding Remark, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    Header="备注" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </TabItem>
+
+                <!--  截图索引  -->
+                <TabItem Header="截图索引">
+                    <Grid Margin="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox
+                                x:Name="TextShotRoot"
+                                Height="28"
+                                VerticalContentAlignment="Center"
+                                hc:InfoElement.Placeholder="截图目录，例如 %USERPROFILE%\Pictures\Screenshots" />
+                            <StackPanel
+                                Grid.Column="1"
+                                Orientation="Horizontal">
+                                <Button
+                                    Width="80"
+                                    Height="28"
+                                    Margin="6,0,0,0"
+                                    Click="BtnPickShotRoot_Click"
+                                    Content="选择目录"
+                                    Cursor="Hand" />
+                                <Button
+                                    x:Name="BtnIndexShot"
+                                    Width="86"
+                                    Height="28"
+                                    Margin="6,0,0,0"
+                                    Click="BtnIndexShot_Click"
+                                    Content="扫描截图"
+                                    Cursor="Hand"
+                                    Style="{StaticResource ButtonPrimary}" />
+                                <Button
+                                    x:Name="BtnStopShotIndex"
+                                    Width="60"
+                                    Height="28"
+                                    Margin="6,0,0,0"
+                                    Click="BtnStopIndex_Click"
+                                    Content="停止"
+                                    Cursor="Hand"
+                                    IsEnabled="False" />
+                            </StackPanel>
+                        </Grid>
+                        <WrapPanel
+                            Grid.Row="1"
+                            Margin="0,0,0,8"
+                            VerticalAlignment="Center">
+                            <TextBox
+                                x:Name="SearchShot"
+                                Width="170"
+                                Height="28"
+                                Margin="0,0,8,0"
+                                VerticalContentAlignment="Center"
+                                TextChanged="SearchShot_TextChanged"
+                                hc:InfoElement.Placeholder="搜索截图文件名" />
+                            <Button
+                                Width="54"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnRefreshShot_Click"
+                                Content="刷新"
+                                Cursor="Hand" />
+                            <Button
+                                Width="86"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnOpenShot_Click"
+                                Content="打开位置"
+                                Cursor="Hand" />
+                            <Button
+                                Width="62"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnDeleteShot_Click"
+                                Content="删除所选"
+                                Cursor="Hand" />
+                            <Button
+                                Width="70"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnExportShotExcel_Click"
+                                Content="Excel"
+                                Cursor="Hand" />
+                            <Button
+                                Width="86"
+                                Height="28"
+                                Margin="0,0,6,0"
+                                Click="BtnExportShotMarkdown_Click"
+                                Content="Markdown"
+                                Cursor="Hand" />
+                            <TextBlock
+                                x:Name="TextShotStatus"
+                                VerticalAlignment="Center"
+                                FontSize="11"
+                                Foreground="#9aa5b1" />
+                        </WrapPanel>
+
+                        <DataGrid
+                            x:Name="GridShot"
+                            Grid.Row="2"
+                            AutoGenerateColumns="False"
+                            Background="White"
+                            BorderThickness="0"
+                            CanUserAddRows="False"
+                            CanUserDeleteRows="False"
+                            CellEditEnding="GridShot_CellEditEnding"
+                            GridLinesVisibility="Horizontal"
+                            HeadersVisibility="Column"
+                            PreviewKeyDown="GridShot_PreviewKeyDown"
+                            RowHeight="26"
+                            SelectionMode="Single"
+                            ToolTip="双击“标签 / 备注”编辑并自动保存；选中后按空格预览截图">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="46" Header="收藏">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                Click="IndexFavorite_Click"
+                                                IsChecked="{Binding IsFavorite, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn
+                                    Width="200"
+                                    Binding="{Binding FileName}"
+                                    Header="文件名"
+                                    IsReadOnly="True" />
+                                <DataGridTextColumn
+                                    Width="70"
+                                    Binding="{Binding SizeText}"
+                                    Header="大小"
+                                    IsReadOnly="True" />
+                                <DataGridTextColumn
+                                    Width="120"
+                                    Binding="{Binding ModifiedText}"
+                                    Header="修改时间"
+                                    IsReadOnly="True" />
+                                <DataGridTextColumn
+                                    Width="*"
+                                    Binding="{Binding FullPath}"
+                                    Header="路径"
+                                    IsReadOnly="True" />
+                                <DataGridTextColumn
+                                    Width="90"
+                                    Binding="{Binding Tags, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    Header="标签" />
+                                <DataGridTextColumn
+                                    Width="110"
+                                    Binding="{Binding Remark, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    Header="备注" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </TabItem>
+
+                <!--  输入监听  -->
+                <TabItem Header="输入监听">
+                    <Grid Margin="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                            <TextBlock
+                                FontSize="11"
+                                Foreground="#c07000"
+                                Text="隐私提示：低级键盘钩子只在本机内存中显示按键，不写入数据库，也不上传。默认关闭，请确认场景合规后再开启。" />
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button
+                                    x:Name="BtnStartInput"
+                                    Width="86"
+                                    Height="28"
+                                    Margin="0,0,6,0"
+                                    Click="BtnStartInput_Click"
+                                    Content="开始监听"
+                                    Cursor="Hand"
+                                    Style="{StaticResource ButtonPrimary}" />
+                                <Button
+                                    x:Name="BtnStopInput"
+                                    Width="86"
+                                    Height="28"
+                                    Margin="0,0,6,0"
+                                    Click="BtnStopInput_Click"
+                                    Content="停止监听"
+                                    Cursor="Hand"
+                                    IsEnabled="False" />
+                                <Button
+                                    Width="60"
+                                    Height="28"
+                                    Margin="0,0,6,0"
+                                    Click="BtnClearInput_Click"
+                                    Content="清空"
+                                    Cursor="Hand" />
+                                <TextBlock
+                                    x:Name="TextInputStatus"
+                                    VerticalAlignment="Center"
+                                    FontSize="11"
+                                    Foreground="#9aa5b1"
+                                    Text="未启动" />
+                            </WrapPanel>
+                        </StackPanel>
+                        <DataGrid
+                            x:Name="GridInput"
+                            Grid.Row="1"
+                            AutoGenerateColumns="False"
+                            Background="White"
+                            BorderThickness="0"
+                            CanUserAddRows="False"
+                            CanUserDeleteRows="False"
+                            GridLinesVisibility="Horizontal"
+                            HeadersVisibility="Column"
+                            IsReadOnly="True"
+                            RowHeight="26"
+                            SelectionMode="Single">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn
+                                    Width="90"
+                                    Binding="{Binding Time, StringFormat=HH:mm:ss}"
+                                    Header="时间" />
+                                <DataGridTextColumn
+                                    Width="120"
+                                    Binding="{Binding KeyName}"
+                                    Header="按键" />
+                                <DataGridTextColumn
+                                    Width="*"
+                                    Binding="{Binding WindowTitle}"
+                                    Header="前台窗口" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </TabItem>
+
+                <!--  下载  -->
+                <TabItem Header="下载">
+                    <Grid Margin="0,10,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock
+                            Margin="0,0,0,8"
+                            FontSize="11"
+                            Foreground="#9aa5b1"
+                            TextWrapping="Wrap"
+                            Text="统一队列：HTTP(S) 多线程分段、FTP 断点续传、magnet 磁力链与 .torrent 种子文件；支持把链接或种子文件直接拖进列表。浏览器里复制下载链接或 .torrent 地址后会自动捕获（可在下方开关）。BT 使用内置引擎（tracker + ut_metadata + piece SHA-1 校验），不实现 DHT/PEX 与上传。" />
+
+                        <WrapPanel Grid.Row="1" Margin="0,0,0,8">
+                            <TextBox
+                                x:Name="TextDownloadUrl"
+                                Width="520"
+                                Height="30"
+                                VerticalContentAlignment="Center"
+                                hc:InfoElement.Placeholder="粘贴 http(s)/ftp 直链、magnet:?xt=urn:btih:... 或 .torrent 文件路径" />
+                            <Button
+                                Width="96"
+                                Height="30"
+                                Margin="8,0,0,0"
+                                Click="BtnDownloadAdd_Click"
+                                Content="添加并下载"
+                                Cursor="Hand"
+                                Style="{StaticResource ButtonPrimary}" />
+                            <Button
+                                Width="96"
+                                Height="30"
+                                Margin="8,0,0,0"
+                                Click="BtnDownloadTorrentFile_Click"
+                                Content="打开种子文件"
+                                Cursor="Hand" />
+                            <Button
+                                Width="64"
+                                Height="30"
+                                Margin="8,0,0,0"
+                                Click="BtnDownloadResume_Click"
+                                Content="继续"
+                                Cursor="Hand" />
+                            <Button
+                                Width="64"
+                                Height="30"
+                                Margin="8,0,0,0"
+                                Click="BtnDownloadPause_Click"
+                                Content="暂停"
+                                Cursor="Hand" />
+                            <Button
+                                Width="64"
+                                Height="30"
+                                Margin="8,0,0,0"
+                                Click="BtnDownloadRemove_Click"
+                                Content="移除"
+                                Cursor="Hand" />
+                        </WrapPanel>
+
+                        <WrapPanel Grid.Row="2" Margin="0,0,0,8">
+                            <TextBlock VerticalAlignment="Center" Text="保存目录" />
+                            <TextBox
+                                x:Name="TextDownloadFolder"
+                                Width="520"
+                                Height="28"
+                                Margin="8,0,0,0"
+                                VerticalContentAlignment="Center" />
+                            <Button
+                                Width="64"
+                                Height="28"
+                                Margin="8,0,0,0"
+                                Click="BtnDownloadFolder_Click"
+                                Content="选择"
+                                Cursor="Hand" />
+                            <Button
+                                Width="110"
+                                Height="28"
+                                Margin="8,0,0,0"
+                                Click="BtnOpenDownloadFolder_Click"
+                                Content="打开下载目录"
+                                Cursor="Hand" />
+                            <CheckBox
+                                x:Name="ChkDownloadClipboard"
+                                Margin="16,0,0,0"
+                                VerticalAlignment="Center"
+                                Checked="ChkDownloadClipboard_Changed"
+                                Content="捕获剪贴板下载链接"
+                                Unchecked="ChkDownloadClipboard_Changed" />
+                            <CheckBox
+                                x:Name="ChkDownloadAutoStart"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                Checked="ChkDownloadClipboard_Changed"
+                                Content="捕获后自动开始"
+                                Unchecked="ChkDownloadClipboard_Changed" />
+                        </WrapPanel>
+
+                        <DataGrid
+                            x:Name="GridDownloads"
+                            Grid.Row="3"
+                            AllowDrop="True"
+                            AutoGenerateColumns="False"
+                            CanUserAddRows="False"
+                            DragOver="DownloadArea_DragOver"
+                            Drop="DownloadArea_Drop"
+                            GridLinesVisibility="Horizontal"
+                            HeadersVisibility="Column"
+                            IsReadOnly="True"
+                            RowHeight="28"
+                            SelectionMode="Single">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn
+                                    Width="260"
+                                    Binding="{Binding FileName}"
+                                    Header="文件名" />
+                                <DataGridTextColumn
+                                    Width="90"
+                                    Binding="{Binding ProgressText}"
+                                    Header="进度" />
+                                <DataGridTextColumn
+                                    Width="110"
+                                    Binding="{Binding SizeText}"
+                                    Header="大小" />
+                                <DataGridTextColumn
+                                    Width="100"
+                                    Binding="{Binding SpeedText}"
+                                    Header="速度" />
+                                <DataGridTextColumn
+                                    Width="90"
+                                    Binding="{Binding Status}"
+                                    Header="状态" />
+                                <DataGridTextColumn
+                                    Width="*"
+                                    Binding="{Binding SavePath}"
+                                    Header="保存位置" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <TextBlock
+                            x:Name="TextDownloadStatus"
+                            Grid.Row="4"
+                            Margin="0,6,0,0"
+                            FontSize="11"
+                            Foreground="#9aa5b1" />
+                    </Grid>
+                </TabItem>
+
+                <!--  远程控制  -->
+                <TabItem Header="远程控制">
+                    <ScrollViewer
+                        Margin="0,10,0,0"
+                        HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Border
+                                x:Name="RemoteAdminBanner"
+                                Margin="0,0,0,10"
+                                Padding="10,8"
+                                Background="#33F5A623"
+                                BorderBrush="#F5A623"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Visibility="Collapsed">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        Foreground="#F5A623"
+                                        Text="当前未以管理员身份运行：远程控制可以工作，但部分管理员窗口（已提升权限的程序 / UAC 安全桌面）不可控。"
+                                        TextWrapping="Wrap" />
+                                    <Button
+                                        Grid.Column="1"
+                                        Width="110"
+                                        Height="26"
+                                        Margin="10,0,0,0"
+                                        Click="BtnRestartAsAdmin_Click"
+                                        Content="以管理员重启"
+                                        Cursor="Hand" />
+                                </Grid>
+                            </Border>
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                Foreground="#5c6b77"
+                                Style="{StaticResource TextBlockDefaultBold}"
+                                Text="被控端（本机允许别人连接）" />
+                            <WrapPanel Margin="0,0,0,8">
+                                <TextBlock VerticalAlignment="Center" Text="端口" />
+                                <TextBox
+                                    x:Name="TextRemotePort"
+                                    Width="80"
+                                    Height="26"
+                                    Margin="6,0,16,0"
+                                    VerticalContentAlignment="Center" />
+                                <TextBlock VerticalAlignment="Center" Text="预共享密钥" />
+                                <TextBox
+                                    x:Name="TextRemotePsk"
+                                    Width="180"
+                                    Height="26"
+                                    Margin="6,0,8,0"
+                                    VerticalContentAlignment="Center" />
+                                <Button
+                                    Width="64"
+                                    Height="26"
+                                    Margin="0,0,8,0"
+                                    Click="BtnRemoteGeneratePsk_Click"
+                                    Content="随机生成"
+                                    Cursor="Hand" />
+                                <Button
+                                    Width="70"
+                                    Height="26"
+                                    Margin="0,0,8,0"
+                                    Click="BtnRemoteStart_Click"
+                                    Content="启动"
+                                    Cursor="Hand"
+                                    Style="{StaticResource ButtonPrimary}" />
+                                <Button
+                                    Width="70"
+                                    Height="26"
+                                    Click="BtnRemoteStop_Click"
+                                    Content="停止"
+                                    Cursor="Hand" />
+                            </WrapPanel>
+                            <TextBlock
+                                x:Name="TextRemoteLocal"
+                                Margin="0,0,0,8"
+                                FontSize="11"
+                                Foreground="#9aa5b1"
+                                Text="未监听" />
+                            <CheckBox
+                                x:Name="ChkRemoteRequireApproval"
+                                Margin="0,0,0,12"
+                                Checked="ChkRemoteRequireApproval_Changed"
+                                Content="连接前要求双向审批（核对 6 位验证码）"
+                                Foreground="#9aa5b1"
+                                Unchecked="ChkRemoteRequireApproval_Changed" />
+
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                Foreground="#5c6b77"
+                                Style="{StaticResource TextBlockDefaultBold}"
+                                Text="控制端（连接另一台电脑）" />
+                            <WrapPanel Margin="0,0,0,8">
+                                <TextBlock VerticalAlignment="Center" Text="主机" />
+                                <TextBox
+                                    x:Name="TextRemoteHost"
+                                    Width="180"
+                                    Height="26"
+                                    Margin="6,0,16,0"
+                                    VerticalContentAlignment="Center"
+                                    hc:InfoElement.Placeholder="IP 或主机名" />
+                                <TextBlock VerticalAlignment="Center" Text="端口" />
+                                <TextBox
+                                    x:Name="TextRemoteConnectPort"
+                                    Width="80"
+                                    Height="26"
+                                    Margin="6,0,16,0"
+                                    VerticalContentAlignment="Center" />
+                                <TextBlock VerticalAlignment="Center" Text="密钥" />
+                                <TextBox
+                                    x:Name="TextRemoteConnectPsk"
+                                    Width="160"
+                                    Height="26"
+                                    Margin="6,0,8,0"
+                                    VerticalContentAlignment="Center" />
+                                <Button
+                                    Width="92"
+                                    Height="26"
+                                    Click="BtnRemoteConnect_Click"
+                                    Content="连接"
+                                    Cursor="Hand"
+                                    Style="{StaticResource ButtonPrimary}" />
+                            </WrapPanel>
+                            <TextBlock
+                                x:Name="TextRemoteStatus"
+                                Margin="0,0,0,12"
+                                FontSize="11"
+                                Foreground="#9aa5b1"
+                                Text="未连接" />
+
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                Foreground="#5c6b77"
+                                Style="{StaticResource TextBlockDefaultBold}"
+                                Text="传输与安全" />
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                FontSize="11"
+                                Foreground="#9aa5b1"
+                                Text="• 传输层使用 SecureP2PTransport：预共享密钥 PSK + SslStream（TLS 1.2）；系统 SChannel 不可用时自动降级为 PSK 派生的 AES-256-CBC，仍然有身份校验。&#10;• 每个协议帧带 Magic(SST1) + Version + Length + HMAC-SHA256，密钥由 PSK 与随机数派生，明文 TCP 不再使用。&#10;• 首次配对交换 RSA 公钥指纹与 TLS 证书指纹，两端显示同一个 6 位验证码，需人工核对确认。&#10;• Require approval 为双向审批，且升级为加密通道内交换（双方都发送决定、都读取对方决定）。&#10;• 剪贴板文本、图片、文件双向同步；收到的文件保存到 下载\SmartSqlTools接收。&#10;• 被控端多显示器布局自动同步，鼠标移到画面左右边缘可切换到相邻屏幕。&#10;• 可开关系统声音回传（WASAPI 环回），声音跟随被控端当前播放。&#10;• 被控端连按 5 次 Esc 立即断开；控制端 Ctrl+Alt+Q 全局断开并回到本机。&#10;• 被控端进入 UAC/锁屏安全桌面时自动断开并返回本机；以管理员运行时才能控制管理员窗口。" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!--  扩展  -->
+                <TabItem Header="扩展">
+                    <ScrollViewer
+                        Margin="0,8,0,0"
+                        HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                Foreground="#5c6b77"
+                                Style="{StaticResource TextBlockDefaultBold}"
+                                Text="快速启动（GeekDesk 思路）" />
+                            <WrapPanel Margin="0,0,0,4">
+                                <Button
+                                    Width="100"
+                                    Height="28"
+                                    Margin="0,0,10,0"
+                                    Click="BtnOpenLauncher_Click"
+                                    Content="打开启动器"
+                                    Cursor="Hand"
+                                    Style="{StaticResource ButtonPrimary}" />
+                                <TextBlock
+                                    x:Name="TextLauncherStatus"
+                                    VerticalAlignment="Center"
+                                    FontSize="11"
+                                    Foreground="#9aa5b1"
+                                    Text="热键 Ctrl+Alt+Space；支持文件名、路径、网址与正文关键词" />
+                            </WrapPanel>
+                            <TextBlock
+                                Margin="0,0,0,14"
+                                FontSize="11"
+                                Foreground="#9aa5b1"
+                                Text="启动器内 ↑↓ 选择，Enter 打开，Ctrl+Enter 打开位置，Tab 到结果列表后按空格预览。" />
+
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                Foreground="#5c6b77"
+                                Style="{StaticResource TextBlockDefaultBold}"
+                                Text="截图 / GIF / 贴图 / 马赛克" />
+                            <WrapPanel Margin="0,0,0,4">
+                                <Button
+                                    Width="92"
+                                    Height="28"
+                                    Margin="0,0,8,0"
+                                    Click="BtnCaptureRegion_Click"
+                                    Content="区域截图"
+                                    Cursor="Hand" />
+                                <Button
+                                    Width="104"
+                                    Height="28"
+                                    Margin="0,0,10,0"
+                                    Click="BtnRecordGif_Click"
+                                    Content="录制区域 GIF"
+                                    Cursor="Hand" />
+                                <TextBlock
+                                    x:Name="TextCaptureStatus"
+                                    VerticalAlignment="Center"
+                                    FontSize="11"
+                                    Foreground="#9aa5b1"
+                                    Text="截图后可复制、保存、贴图与马赛克" />
+                            </WrapPanel>
+                            <TextBlock
+                                Margin="0,0,0,14"
+                                FontSize="11"
+                                Foreground="#9aa5b1"
+                                Text="截图热键 Ctrl+Alt+A；GIF 为 GDI+ 抓帧 + GIF89a 编码，帧率与时长在设置中调整。" />
+
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                Foreground="#5c6b77"
+                                Style="{StaticResource TextBlockDefaultBold}"
+                                Text="鼠标手势（右键拖拽）" />
+                            <WrapPanel Margin="0,0,0,4">
+                                <CheckBox
+                                    x:Name="ChkGestureEnabled"
+                                    Margin="0,0,14,0"
+                                    VerticalAlignment="Center"
+                                    Checked="ChkGestureEnabled_Checked"
+                                    Content="启用手势"
+                                    Unchecked="ChkGestureEnabled_Unchecked" />
+                                <Button
+                                    Width="92"
+                                    Height="28"
+                                    Margin="0,0,10,0"
+                                    Click="BtnGestureSettings_Click"
+                                    Content="手势设置"
+                                    Cursor="Hand" />
+                                <TextBlock
+                                    x:Name="TextGestureStatus"
+                                    VerticalAlignment="Center"
+                                    FontSize="11"
+                                    Foreground="#9aa5b1"
+                                    Text="默认关闭；方向序列 U/D/L/R" />
+                            </WrapPanel>
+                            <TextBlock
+                                Margin="0,0,0,14"
+                                FontSize="11"
+                                Foreground="#9aa5b1"
+                                Text="NLua 不在当前离线依赖中，脚本动作使用本机 C# 片段编译执行，可在手势设置中编辑。" />
+
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                Foreground="#5c6b77"
+                                Style="{StaticResource TextBlockDefaultBold}"
+                                Text="局域网互传（AWDL / MTA 替代方案）" />
+                            <WrapPanel Margin="0,0,0,4">
+                                <CheckBox
+                                    x:Name="ChkTransferEnabled"
+                                    Margin="0,0,14,0"
+                                    VerticalAlignment="Center"
+                                    Checked="ChkTransferEnabled_Checked"
+                                    Content="启动互传服务"
+                                    Unchecked="ChkTransferEnabled_Unchecked" />
+                                <Button
+                                    Width="92"
+                                    Height="28"
+                                    Margin="0,0,10,0"
+                                    Click="BtnOpenTransferFolder_Click"
+                                    Content="接收目录"
+                                    Cursor="Hand" />
+                                <TextBlock
+                                    x:Name="TextTransferStatus"
+                                    VerticalAlignment="Center"
+                                    FontSize="11"
+                                    Foreground="#9aa5b1"
+                                    Text="未启动" />
+                            </WrapPanel>
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                FontSize="11"
+                                Foreground="#c07000"
+                                TextWrapping="Wrap"
+                                Text="说明：AWDL 为苹果私有协议，MTA v2 无公开规范，应用层无法在 Windows 上可靠实现，因此这里提供同一 Wi-Fi 下的 HTTP 互传：手机/电脑浏览器打开地址或扫码即可上传下载。传输为明文，仅限可信网络。" />
+                            <TextBox
+                                x:Name="TextTransferUrl"
+                                MinHeight="28"
+                                Margin="0,0,0,6"
+                                Padding="4,2"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                FontSize="12"
+                                Foreground="#1a73c7"
+                                IsReadOnly="True"
+                                Text="未启动"
+                                TextWrapping="Wrap" />
+                            <Image
+                                x:Name="ImgTransferQr"
+                                Width="150"
+                                Height="150"
+                                HorizontalAlignment="Left"
+                                Stretch="Uniform" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!--  设置  -->
+                <TabItem Header="设置">
+                    <Grid Margin="0,8,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <ScrollViewer
+                            Grid.Row="0"
+                            HorizontalScrollBarVisibility="Disabled"
+                            VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                Foreground="#5c6b77"
+                                Style="{StaticResource TextBlockDefaultBold}"
+                                Text="本地数据" />
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Text="本地库路径" />
+                                <TextBox
+                                    x:Name="TextDbPath"
+                                    Grid.Column="1"
+                                    Height="28"
+                                    VerticalContentAlignment="Center"
+                                    IsReadOnly="True" />
+                            </Grid>
+                            <TextBlock
+                                Margin="0,0,0,10"
+                                FontSize="11"
+                                Foreground="#9aa5b1"
+                                Text="剪贴板历史与文件/截图索引复用现有 SQLite 访问层，写入 SmartSQL 本地库；业务库仍只读元数据。" />
+
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                Foreground="#5c6b77"
+                                Style="{StaticResource TextBlockDefaultBold}"
+                                Text="索引目录" />
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Text="文件索引目录" />
+                                <TextBox
+                                    x:Name="TextCfgFileRoot"
+                                    Grid.Column="1"
+                                    Height="28"
+                                    VerticalContentAlignment="Center" />
+                                <Button
+                                    Grid.Column="2"
+                                    Width="70"
+                                    Height="28"
+                                    Margin="6,0,0,0"
+                                    Click="BtnPickCfgFileRoot_Click"
+                                    Content="选择"
+                                    Cursor="Hand" />
+                            </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Text="截图目录" />
+                                <TextBox
+                                    x:Name="TextCfgShotRoot"
+                                    Grid.Column="1"
+                                    Height="28"
+                                    VerticalContentAlignment="Center" />
+                                <Button
+                                    Grid.Column="2"
+                                    Width="70"
+                                    Height="28"
+                                    Margin="6,0,0,0"
+                                    Click="BtnPickCfgShotRoot_Click"
+                                    Content="选择"
+                                    Cursor="Hand" />
+                            </Grid>
+                            <WrapPanel Margin="0,2,0,10">
+                                <CheckBox
+                                    x:Name="ChkMft"
+                                    Margin="0,0,18,0"
+                                    VerticalAlignment="Center"
+                                    Content="使用 MFT 快速索引（盘符根目录，需要管理员权限）" />
+                                <TextBlock VerticalAlignment="Center" Text="剪贴板上限" />
+                                <TextBox
+                                    x:Name="TextMaxClip"
+                                    Width="70"
+                                    Height="26"
+                                    Margin="8,0,0,0"
+                                    VerticalContentAlignment="Center" />
+                            </WrapPanel>
+                            <WrapPanel Margin="0,0,0,10">
+                                <CheckBox
+                                    x:Name="ChkCfgContentIndex"
+                                    Margin="0,0,18,0"
+                                    VerticalAlignment="Center"
+                                    Content="建立正文索引（文本类 / docx）" />
+                                <TextBlock VerticalAlignment="Center" Text="最多文件数" />
+                                <TextBox
+                                    x:Name="TextContentMaxFiles"
+                                    Width="70"
+                                    Height="26"
+                                    Margin="6,0,16,0"
+                                    VerticalContentAlignment="Center" />
+                                <TextBlock VerticalAlignment="Center" Text="单文件上限 KB" />
+                                <TextBox
+                                    x:Name="TextContentMaxKb"
+                                    Width="70"
+                                    Height="26"
+                                    Margin="6,0,0,0"
+                                    VerticalContentAlignment="Center" />
+                            </WrapPanel>
+
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                Foreground="#5c6b77"
+                                Style="{StaticResource TextBlockDefaultBold}"
+                                Text="模块与热键" />
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                FontSize="11"
+                                Foreground="#9aa5b1"
+                                Text="点击热键输入框后直接按下组合键即可录入并立即生效；Esc / Backspace 清空，Tab 跳到下一项。" />
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox
+                                    x:Name="ChkModClip"
+                                    VerticalAlignment="Center"
+                                    Content="剪贴板历史" />
+                                <TextBox
+                                    x:Name="TextHotkeyClip"
+                                    Grid.Column="2"
+                                    Height="26"
+                                    VerticalContentAlignment="Center"
+                                    Cursor="Hand"
+                                    GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
+                                    IsReadOnly="True"
+                                    LostKeyboardFocus="HotkeyBox_LostKeyboardFocus"
+                                    PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                    ToolTip="点击后直接按下组合键，Esc / Backspace 清空"
+                                    hc:InfoElement.Placeholder="点击后按 Ctrl+Alt+C" />
+                            </Grid>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox
+                                    x:Name="ChkModFile"
+                                    VerticalAlignment="Center"
+                                    Content="文件索引" />
+                                <TextBox
+                                    x:Name="TextHotkeyFile"
+                                    Grid.Column="2"
+                                    Height="26"
+                                    VerticalContentAlignment="Center"
+                                    Cursor="Hand"
+                                    GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
+                                    IsReadOnly="True"
+                                    LostKeyboardFocus="HotkeyBox_LostKeyboardFocus"
+                                    PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                    ToolTip="点击后直接按下组合键，Esc / Backspace 清空"
+                                    hc:InfoElement.Placeholder="点击后按 Ctrl+Alt+F" />
+                            </Grid>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox
+                                    x:Name="ChkModShot"
+                                    VerticalAlignment="Center"
+                                    Content="截图索引" />
+                                <TextBox
+                                    x:Name="TextHotkeyShot"
+                                    Grid.Column="2"
+                                    Height="26"
+                                    VerticalContentAlignment="Center"
+                                    Cursor="Hand"
+                                    GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
+                                    IsReadOnly="True"
+                                    LostKeyboardFocus="HotkeyBox_LostKeyboardFocus"
+                                    PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                    ToolTip="点击后直接按下组合键，Esc / Backspace 清空"
+                                    hc:InfoElement.Placeholder="点击后按 Ctrl+Alt+S" />
+                            </Grid>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox
+                                    x:Name="ChkModInput"
+                                    VerticalAlignment="Center"
+                                    Content="输入监听" />
+                                <TextBox
+                                    x:Name="TextHotkeyInput"
+                                    Grid.Column="2"
+                                    Height="26"
+                                    VerticalContentAlignment="Center"
+                                    Cursor="Hand"
+                                    GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
+                                    IsReadOnly="True"
+                                    LostKeyboardFocus="HotkeyBox_LostKeyboardFocus"
+                                    PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                    ToolTip="点击后直接按下组合键，Esc / Backspace 清空"
+                                    hc:InfoElement.Placeholder="点击后按组合键，可留空" />
+                            </Grid>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox
+                                    x:Name="ChkModLauncher"
+                                    VerticalAlignment="Center"
+                                    Content="快速启动" />
+                                <TextBox
+                                    x:Name="TextHotkeyLauncher"
+                                    Grid.Column="2"
+                                    Height="26"
+                                    VerticalContentAlignment="Center"
+                                    Cursor="Hand"
+                                    GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
+                                    IsReadOnly="True"
+                                    LostKeyboardFocus="HotkeyBox_LostKeyboardFocus"
+                                    PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                    ToolTip="点击后直接按下组合键，Esc / Backspace 清空"
+                                    hc:InfoElement.Placeholder="点击后按 Ctrl+Alt+Space" />
+                            </Grid>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox
+                                    x:Name="ChkModCapture"
+                                    VerticalAlignment="Center"
+                                    Content="区域截图" />
+                                <TextBox
+                                    x:Name="TextHotkeyCapture"
+                                    Grid.Column="2"
+                                    Height="26"
+                                    VerticalContentAlignment="Center"
+                                    Cursor="Hand"
+                                    GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
+                                    IsReadOnly="True"
+                                    LostKeyboardFocus="HotkeyBox_LostKeyboardFocus"
+                                    PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                    ToolTip="点击后直接按下组合键，Esc / Backspace 清空"
+                                    hc:InfoElement.Placeholder="点击后按 Ctrl+Alt+A" />
+                            </Grid>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox
+                                    x:Name="ChkModGesture"
+                                    VerticalAlignment="Center"
+                                    Content="鼠标手势" />
+                                <TextBox
+                                    x:Name="TextHotkeyGesture"
+                                    Grid.Column="2"
+                                    Height="26"
+                                    VerticalContentAlignment="Center"
+                                    Cursor="Hand"
+                                    GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
+                                    IsReadOnly="True"
+                                    LostKeyboardFocus="HotkeyBox_LostKeyboardFocus"
+                                    PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                    ToolTip="点击后直接按下组合键，Esc / Backspace 清空"
+                                    hc:InfoElement.Placeholder="点击后按组合键，可留空" />
+                            </Grid>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox
+                                    x:Name="ChkModTransfer"
+                                    VerticalAlignment="Center"
+                                    Content="局域网互传" />
+                                <TextBox
+                                    x:Name="TextHotkeyTransfer"
+                                    Grid.Column="2"
+                                    Height="26"
+                                    VerticalContentAlignment="Center"
+                                    Cursor="Hand"
+                                    GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
+                                    IsReadOnly="True"
+                                    LostKeyboardFocus="HotkeyBox_LostKeyboardFocus"
+                                    PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                    ToolTip="点击后直接按下组合键，Esc / Backspace 清空"
+                                    hc:InfoElement.Placeholder="点击后按组合键，可留空" />
+                            </Grid>
+
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                Foreground="#5c6b77"
+                                Style="{StaticResource TextBlockDefaultBold}"
+                                Text="扩展参数" />
+                            <WrapPanel Margin="0,0,0,6">
+                                <TextBlock VerticalAlignment="Center" Text="GIF 帧率" />
+                                <TextBox
+                                    x:Name="TextGifFps"
+                                    Width="56"
+                                    Height="26"
+                                    Margin="6,0,16,0"
+                                    VerticalContentAlignment="Center" />
+                                <TextBlock VerticalAlignment="Center" Text="最长秒数" />
+                                <TextBox
+                                    x:Name="TextGifSeconds"
+                                    Width="56"
+                                    Height="26"
+                                    Margin="6,0,16,0"
+                                    VerticalContentAlignment="Center" />
+                                <TextBlock VerticalAlignment="Center" Text="互传端口" />
+                                <TextBox
+                                    x:Name="TextTransferPort"
+                                    Width="70"
+                                    Height="26"
+                                    Margin="6,0,0,0"
+                                    VerticalContentAlignment="Center" />
+                            </WrapPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Text="互传接收目录" />
+                                <TextBox
+                                    x:Name="TextTransferFolder"
+                                    Grid.Column="1"
+                                    Height="26"
+                                    VerticalContentAlignment="Center" />
+                                <Button
+                                    Grid.Column="2"
+                                    Width="70"
+                                    Height="26"
+                                    Margin="6,0,0,0"
+                                    Click="BtnPickTransferFolder_Click"
+                                    Content="选择"
+                                    Cursor="Hand" />
+                            </Grid>
+
+                        </StackPanel>
+                        </ScrollViewer>
+                        <Grid Grid.Row="1" Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button
+                                Width="100"
+                                Height="30"
+                                Click="BtnSaveConfig_Click"
+                                Content="保存配置"
+                                Cursor="Hand"
+                                Style="{StaticResource ButtonPrimary}" />
+                            <StackPanel
+                                Grid.Column="1"
+                                Margin="10,0,0,0"
+                                VerticalAlignment="Center">
+                                <TextBlock
+                                    x:Name="TextConfigPath"
+                                    FontSize="11"
+                                    Foreground="#9aa5b1" />
+                                <TextBlock
+                                    x:Name="TextHotkeyStatus"
+                                    FontSize="11"
+                                    Foreground="#9aa5b1" />
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </TabItem>
+            </TabControl>
+        </Grid>
+    </Border>
+</local:BaseUserControl>

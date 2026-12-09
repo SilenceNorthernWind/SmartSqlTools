@@ -1,0 +1,31 @@
+<Window
+    x:Class="SmartSqlTools.Tools3000.Capture.PinWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="贴图"
+    AllowsTransparency="True"
+    Background="Transparent"
+    ShowInTaskbar="False"
+    SizeToContent="WidthAndHeight"
+    Topmost="True"
+    WindowStartupLocation="CenterScreen"
+    WindowStyle="None">
+    <Border
+        Margin="10"
+        Background="Transparent"
+        BorderBrush="#2F9CF4"
+        BorderThickness="1">
+        <Border.ContextMenu>
+            <ContextMenu x:Name="PinMenu">
+                <MenuItem Click="MenuCopy_Click" Header="复制" />
+                <MenuItem Click="MenuSave_Click" Header="保存 PNG" />
+                <MenuItem Click="MenuClose_Click" Header="关闭" />
+            </ContextMenu>
+        </Border.ContextMenu>
+        <Image
+            x:Name="ImgPin"
+            MouseLeftButtonDown="ImgPin_MouseLeftButtonDown"
+            MouseRightButtonDown="ImgPin_MouseRightButtonDown"
+            Stretch="None" />
+    </Border>
+</Window>

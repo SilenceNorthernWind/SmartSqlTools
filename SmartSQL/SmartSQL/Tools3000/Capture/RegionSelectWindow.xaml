@@ -1,0 +1,69 @@
+<Window
+    x:Class="SmartSqlTools.Tools3000.Capture.RegionSelectWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="选择截图区域"
+    AllowsTransparency="False"
+    Background="#FF0F1419"
+    ResizeMode="NoResize"
+    ShowActivated="True"
+    ShowInTaskbar="False"
+    SizeToContent="Manual"
+    Topmost="True"
+    WindowStartupLocation="Manual"
+    WindowState="Normal"
+    WindowStyle="None">
+    <Grid
+        x:Name="Root"
+        Background="#FF0F1419"
+        ClipToBounds="True"
+        Cursor="Cross"
+        MouseLeftButtonDown="Root_MouseLeftButtonDown"
+        MouseLeftButtonUp="Root_MouseLeftButtonUp"
+        MouseMove="Root_MouseMove"
+        MouseRightButtonDown="Root_MouseRightButtonDown">
+        <!--  先冻结整屏画面，在选择层上拖选，避免实时截屏把遮罩一起截进去  -->
+        <Image
+            x:Name="BackImage"
+            IsHitTestVisible="False"
+            Stretch="Fill" />
+        <Path
+            x:Name="DimPath"
+            Fill="#7A000000"
+            IsHitTestVisible="False" />
+        <Canvas>
+            <Border
+                x:Name="Selection"
+                IsHitTestVisible="False"
+                Background="Transparent"
+                BorderBrush="#2F9CF4"
+                BorderThickness="2"
+                Visibility="Collapsed" />
+            <Border
+                x:Name="HintBox"
+                Padding="12,6"
+                Background="#DD1F2933"
+                CornerRadius="4"
+                IsHitTestVisible="False">
+                <TextBlock
+                    x:Name="HintText"
+                    FontSize="13"
+                    Foreground="White"
+                    Text="拖动选择区域，Esc / 右键取消" />
+            </Border>
+            <Border
+                x:Name="SizeBox"
+                Padding="6,3"
+                Background="#DD1F2933"
+                CornerRadius="3"
+                IsHitTestVisible="False"
+                Visibility="Collapsed">
+                <TextBlock
+                    x:Name="SizeText"
+                    FontSize="11"
+                    Foreground="White"
+                    Text="0 × 0" />
+            </Border>
+        </Canvas>
+    </Grid>
+</Window>

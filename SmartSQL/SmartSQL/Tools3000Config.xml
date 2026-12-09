@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Tools3000Config>
+  <!-- 本地数据复用现有 SQLite 访问层，默认指向 SmartSQL 主库，业务库仍只读元数据 -->
+  <LocalDbPath>%APPDATA%\SmartSQL\SmartSQL.db</LocalDbPath>
+  <FileIndexRoot>%USERPROFILE%\Documents</FileIndexRoot>
+  <ScreenshotRoot>%USERPROFILE%\Pictures\Screenshots</ScreenshotRoot>
+  <UseMft>true</UseMft>
+  <MaxClipboardItems>500</MaxClipboardItems>
+  <!-- FTS5 正文索引：只提取文本类与 docx，最多索引的文件数与单文件上限 -->
+  <ContentIndexEnabled>true</ContentIndexEnabled>
+  <ContentIndexMaxFiles>5000</ContentIndexMaxFiles>
+  <ContentMaxFileKb>512</ContentMaxFileKb>
+  <!-- 区域 GIF 录制参数 -->
+  <GifFps>10</GifFps>
+  <GifMaxSeconds>30</GifMaxSeconds>
+  <!-- 局域网互传 -->
+  <TransferPort>18765</TransferPort>
+  <TransferFolder>%USERPROFILE%\Downloads\SmartSQL传送</TransferFolder>
+  <!-- 下载器与远程控制 -->
+  <DownloadFolder>%USERPROFILE%\Downloads\SmartSqlTools下载</DownloadFolder>
+  <RemotePort>18766</RemotePort>
+  <RemotePsk>SmartSqlTools</RemotePsk>
+  <Modules>
+    <Module Name="ClipboardHistory" Enabled="true" Hotkey="Ctrl+Alt+C" />
+    <Module Name="FileIndex" Enabled="true" Hotkey="Ctrl+Alt+F" />
+    <Module Name="ScreenshotIndex" Enabled="true" Hotkey="Ctrl+Alt+S" />
+    <Module Name="InputMonitor" Enabled="false" Hotkey="" />
+    <Module Name="Launcher" Enabled="true" Hotkey="Ctrl+Alt+Space" />
+    <Module Name="ScreenCapture" Enabled="true" Hotkey="Ctrl+Alt+A" />
+    <Module Name="MouseGesture" Enabled="false" Hotkey="" />
+    <Module Name="LanTransfer" Enabled="false" Hotkey="" />
+  </Modules>
+  <!-- 右键拖拽方向序列：U/D/L/R，动作见手势设置窗口 -->
+  <Gestures>
+    <Gesture Pattern="U" Action="Launcher" Argument="" />
+    <Gesture Pattern="D" Action="Screenshot" Argument="" />
+    <Gesture Pattern="L" Action="Back" Argument="" />
+    <Gesture Pattern="R" Action="Forward" Argument="" />
+  </Gestures>
+</Tools3000Config>

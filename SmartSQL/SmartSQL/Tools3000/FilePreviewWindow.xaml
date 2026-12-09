@@ -1,0 +1,99 @@
+<Window
+    x:Class="SmartSqlTools.Tools3000.FilePreviewWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="文件预览"
+    Width="960"
+    Height="680"
+    AllowsTransparency="True"
+    Background="Transparent"
+    ShowInTaskbar="False"
+    Topmost="True"
+    WindowStartupLocation="CenterScreen"
+    WindowStyle="None">
+    <Border
+        Margin="10"
+        Background="White"
+        BorderBrush="#D9E1E8"
+        BorderThickness="1"
+        CornerRadius="8">
+        <Grid Margin="14">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Margin="0,0,0,10">
+                <StackPanel Margin="0,0,80,0">
+                    <TextBlock
+                        x:Name="TextTitle"
+                        FontSize="14"
+                        FontWeight="Bold"
+                        Foreground="#2F3B45"
+                        TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        x:Name="TextSubTitle"
+                        FontSize="11"
+                        Foreground="#8A97A3"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Button
+                    Width="60"
+                    Height="28"
+                    HorizontalAlignment="Right"
+                    Click="BtnClose_Click"
+                    Content="关闭"
+                    Cursor="Hand" />
+            </Grid>
+
+            <Grid
+                x:Name="ContentHost"
+                Grid.Row="1"
+                Background="#F4F6F8"
+                ClipToBounds="True">
+                <Image
+                    x:Name="ImgPreview"
+                    Stretch="Uniform"
+                    Visibility="Collapsed" />
+                <TextBox
+                    x:Name="TextPreview"
+                    Padding="10"
+                    Background="White"
+                    BorderThickness="0"
+                    FontFamily="Consolas"
+                    FontSize="12"
+                    HorizontalScrollBarVisibility="Auto"
+                    IsReadOnly="True"
+                    TextWrapping="NoWrap"
+                    VerticalScrollBarVisibility="Auto"
+                    Visibility="Collapsed" />
+                <StackPanel
+                    x:Name="MetaPanel"
+                    Margin="24"
+                    VerticalAlignment="Center"
+                    Visibility="Collapsed">
+                    <TextBlock
+                        FontSize="15"
+                        FontWeight="Bold"
+                        Foreground="#2F3B45"
+                        Text="该类型不支持内置预览" />
+                    <TextBlock
+                        x:Name="TextMeta"
+                        Margin="0,10,0,0"
+                        FontSize="12"
+                        Foreground="#5C6B77"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+
+            <TextBlock
+                x:Name="TextHint"
+                Grid.Row="2"
+                Margin="0,8,0,0"
+                FontSize="11"
+                Foreground="#8A97A3"
+                Text="空格 / Esc 关闭 · Enter 用默认程序打开" />
+        </Grid>
+    </Border>
+</Window>
