@@ -11,7 +11,7 @@
     <OutputType>Library</OutputType>
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>SmartSqlTools.DocUtils</RootNamespace>
-    <AssemblyName>SmartSQL.DocUtils</AssemblyName>
+    <AssemblyName>SmartSqlTools.DocUtils</AssemblyName>
     <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
@@ -582,9 +582,9 @@
     <Analyzer Include="..\..\packages\Microsoft.CodeAnalysis.Analyzers.1.1.0\analyzers\dotnet\cs\Microsoft.CodeAnalysis.CSharp.Analyzers.dll" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\SmartSQL.Framework\SmartSQL.Framework.csproj">
+    <ProjectReference Include="..\SmartSqlTools.Framework\SmartSqlTools.Framework.csproj">
       <Project>{8f686dd2-388c-4d61-a077-3a769059d547}</Project>
-      <Name>SmartSQL.Framework</Name>
+      <Name>SmartSqlTools.Framework</Name>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

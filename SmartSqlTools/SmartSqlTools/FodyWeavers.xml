@@ -3,8 +3,8 @@
   <Costura  IncludeDebugSymbols ='true'>
     <ExcludeAssemblies>
       RazorEngine
-      SmartSQL.DocUtils
-      SmartSQL.Framework
+      SmartSqlTools.DocUtils
+      SmartSqlTools.Framework
     </ExcludeAssemblies>
   </Costura>
 </Weavers>

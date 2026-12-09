@@ -22,7 +22,7 @@
 
 ### 🚩 项目介绍
 
-SmartSqlTools 源自 **SmartSqlT** Git 开源项目（原 SmartSQL 的衍生版本），在保留原有数据库文档能力的基础上，持续扩展采集、下载、本地助手与跨机远程控制。程序集名称已调整为 `SmartSqlTools`，内部命名空间仍沿用 `SmartSQL.*` 以维持与历史代码和配置的兼容。
+SmartSqlTools 源自 **SmartSqlT** Git 开源项目（原 SmartSQL 的衍生版本），在保留原有数据库文档能力的基础上，持续扩展采集、下载、本地助手与跨机远程控制。解决方案、项目、程序集与命名空间均已统一为 `SmartSqlTools`。
 
 原有的 `LICENSE`、`NOTICE` 与各源文件版权头保持不变。
 

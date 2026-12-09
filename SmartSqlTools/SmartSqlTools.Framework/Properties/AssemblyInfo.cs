@@ -5,11 +5,11 @@ using System.Runtime.InteropServices;
 // 有关程序集的一般信息由以下
 // 控制。更改这些特性值可修改
 // 与程序集关联的信息。
-[assembly: AssemblyTitle("SmartSQL.DocUtils")]
+[assembly: AssemblyTitle("SmartSqlTools.Framework")]
 [assembly: AssemblyDescription("")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("")]
-[assembly: AssemblyProduct("SmartSQL.DocUtils")]
+[assembly: AssemblyProduct("SmartSqlTools.Framework")]
 [assembly: AssemblyCopyright("Copyright ©  2021")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
@@ -20,7 +20,7 @@ using System.Runtime.InteropServices;
 [assembly: ComVisible(false)]
 
 // 如果此项目向 COM 公开，则下列 GUID 用于类型库的 ID
-[assembly: Guid("84e6e445-cfe0-4f01-b815-14f69f682eb9")]
+[assembly: Guid("8f686dd2-388c-4d61-a077-3a769059d547")]
 
 // 程序集的版本信息由下列四个值组成: 
 //

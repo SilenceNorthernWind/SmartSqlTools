@@ -11,9 +11,9 @@
   <Var name="HideStrings" value="true" />
   <Var name="KeepPublicApi" value="true" />
   <Var name="HidePrivateApi" value="true" />
-  <Module file="$(InPath)\SmartSQL.DocUtils.dll"/>
-  <Module file="$(InPath)\SmartSQL.Framework.dll"/>
-  <Module file="$(InPath)\SmartSQL.exe">
+  <Module file="$(InPath)\SmartSqlTools.DocUtils.dll"/>
+  <Module file="$(InPath)\SmartSqlTools.Framework.dll"/>
+  <Module file="$(InPath)\SmartSqlTools.exe">
     <SkipNamespace name="System" />
     <SkipNamespace name="System.*" />
     <SkipNamespace name="System.Windows" />
