@@ -216,7 +216,7 @@
                                 x:Name="TextFileRoot"
                                 Height="28"
                                 VerticalContentAlignment="Center"
-                                hc:InfoElement.Placeholder="索引目录，例如 C:\ 或 D:\Docs" />
+                                hc:InfoElement.Placeholder="索引目录，例如 C:\ 或 D:\Docs；多个目录用 ; 分隔" />
                             <StackPanel
                                 Grid.Column="1"
                                 Orientation="Horizontal">
@@ -945,7 +945,25 @@
                                 Margin="0,0,0,14"
                                 FontSize="11"
                                 Foreground="#9aa5b1"
-                                Text="启动器内 ↑↓ 选择，Enter 打开，Ctrl+Enter 打开位置，Tab 到结果列表后按空格预览。" />
+                                Text="启动器内 ↑↓ 选择，Enter 打开，Ctrl+Enter 打开位置，Tab 切换范围，Alt+P 预览；支持拼音首字母、ext:/size:/dm: 语法。" />
+
+                            <StackPanel Margin="0,0,0,14" Orientation="Horizontal">
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    FontSize="11"
+                                    Foreground="#5c6b77"
+                                    Text="启动器外观：" />
+                                <ComboBox
+                                    x:Name="CboLauncherTheme"
+                                    Width="112"
+                                    Height="26"
+                                    Margin="6,0,0,0"
+                                    SelectionChanged="CboLauncherTheme_SelectionChanged">
+                                    <ComboBoxItem Content="跟随系统" Tag="System" />
+                                    <ComboBoxItem Content="浅色" Tag="Light" />
+                                    <ComboBoxItem Content="深色" Tag="Dark" />
+                                </ComboBox>
+                            </StackPanel>
 
                             <TextBlock
                                 Margin="0,0,0,6"
@@ -1108,6 +1126,50 @@
                                 Margin="0,0,0,6"
                                 Foreground="#5c6b77"
                                 Style="{StaticResource TextBlockDefaultBold}"
+                                Text="启动与托盘" />
+                            <WrapPanel Margin="0,0,0,4">
+                                <CheckBox
+                                    x:Name="ChkStartWithWindows"
+                                    Margin="0,0,18,6"
+                                    VerticalAlignment="Center"
+                                    Click="ToolsBehavior_Changed"
+                                    Content="开机自启动（登录后隐藏到托盘）" />
+                                <CheckBox
+                                    x:Name="ChkStartMinimized"
+                                    Margin="0,0,18,6"
+                                    VerticalAlignment="Center"
+                                    Click="ToolsBehavior_Changed"
+                                    Content="启动时最小化到托盘" />
+                                <CheckBox
+                                    x:Name="ChkMinimizeToTray"
+                                    Margin="0,0,18,6"
+                                    VerticalAlignment="Center"
+                                    Click="ToolsBehavior_Changed"
+                                    Content="最小化时隐藏到托盘" />
+                                <CheckBox
+                                    x:Name="ChkCloseToTray"
+                                    Margin="0,0,18,6"
+                                    VerticalAlignment="Center"
+                                    Click="ToolsBehavior_Changed"
+                                    Content="关闭窗口时最小化到托盘" />
+                                <CheckBox
+                                    x:Name="ChkShowTrayIcon"
+                                    Margin="0,0,18,6"
+                                    VerticalAlignment="Center"
+                                    Click="ToolsBehavior_Changed"
+                                    Content="显示托盘图标" />
+                            </WrapPanel>
+                            <TextBlock
+                                x:Name="TextStartupStatus"
+                                Margin="0,0,0,10"
+                                FontSize="11"
+                                Foreground="#9aa5b1"
+                                Text="开机自启：未启用" />
+
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                Foreground="#5c6b77"
+                                Style="{StaticResource TextBlockDefaultBold}"
                                 Text="索引目录" />
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
@@ -1151,7 +1213,7 @@
                                     Content="选择"
                                     Cursor="Hand" />
                             </Grid>
-                            <WrapPanel Margin="0,2,0,10">
+                            <WrapPanel Margin="0,2,0,4">
                                 <CheckBox
                                     x:Name="ChkMft"
                                     Margin="0,0,18,0"
@@ -1165,6 +1227,38 @@
                                     Margin="8,0,0,0"
                                     VerticalContentAlignment="Center" />
                             </WrapPanel>
+                            <WrapPanel Margin="0,0,0,4">
+                                <CheckBox
+                                    x:Name="ChkIndexAllDrives"
+                                    Margin="0,0,18,0"
+                                    VerticalAlignment="Center"
+                                    Content="索引所有本地磁盘（Everything 式全盘搜索）" />
+                                <CheckBox
+                                    x:Name="ChkAutoIndex"
+                                    Margin="0,0,10,0"
+                                    VerticalAlignment="Center"
+                                    Content="启动时自动更新索引，间隔" />
+                                <TextBox
+                                    x:Name="TextAutoIndexHours"
+                                    Width="52"
+                                    Height="26"
+                                    VerticalContentAlignment="Center" />
+                                <TextBlock
+                                    Margin="6,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Text="小时" />
+                            </WrapPanel>
+                            <TextBlock
+                                x:Name="TextLastIndex"
+                                Margin="0,0,0,2"
+                                FontSize="11"
+                                Foreground="#9aa5b1"
+                                Text="尚未建立索引" />
+                            <TextBlock
+                                Margin="0,0,0,10"
+                                FontSize="11"
+                                Foreground="#9aa5b1"
+                                Text="全盘索引会跳过隐藏/系统文件；MFT 需要管理员权限，非管理员时自动回落到目录扫描。支持用分号填写多个目录。" />
                             <WrapPanel Margin="0,0,0,10">
                                 <CheckBox
                                     x:Name="ChkCfgContentIndex"

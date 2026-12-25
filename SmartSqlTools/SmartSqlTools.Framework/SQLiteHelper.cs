@@ -46,6 +46,15 @@ namespace SmartSqlTools.Framework
                 Directory.CreateDirectory(BasePath);
             }
             db = new SQLiteConnection(connstr);
+            try
+            {
+                // 全盘索引写入时允许启动器/列表并发读取
+                db.Execute("PRAGMA busy_timeout=8000");
+                db.Execute("PRAGMA journal_mode=WAL");
+            }
+            catch
+            {
+            }
             //表已存在不会重复创建
             db.CreateTable<ConnectConfigs>();
             db.CreateTable<GroupInfo>();
@@ -59,7 +68,32 @@ namespace SmartSqlTools.Framework
             db.CreateTable<CrawlRecord>();
             db.CreateTable<ClipboardItem>();
             db.CreateTable<ToolsIndexItem>();
+            MigrateToolsIndex();
             Init();
+        }
+
+        /// <summary>
+        /// sqlite-net 的 CreateTable 不会给已有表补列，这里补上后续版本新增的字段。
+        /// </summary>
+        private void MigrateToolsIndex()
+        {
+            try
+            {
+                var columns = db.Query<ToolsIndexColumn>("PRAGMA table_info(ToolsIndexItem)");
+                if (!columns.Any(x => string.Equals(x.name, "IsDirectory", StringComparison.OrdinalIgnoreCase)))
+                {
+                    db.Execute("ALTER TABLE ToolsIndexItem ADD COLUMN IsDirectory INTEGER NOT NULL DEFAULT 0");
+                }
+            }
+            catch
+            {
+                // 迁移失败不阻塞启动，旧数据仍可按文件搜索
+            }
+        }
+
+        private class ToolsIndexColumn
+        {
+            public string name { get; set; }
         }
         /// <summary>
         /// 初始化系统变量

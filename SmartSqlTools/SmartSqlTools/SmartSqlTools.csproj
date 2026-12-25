@@ -167,6 +167,7 @@
     <Reference Include="System.Configuration" />
     <Reference Include="System.Data" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Management" />
@@ -367,6 +368,16 @@
     <Compile Include="Tools3000\MouseGestureMonitor.cs" />
     <Compile Include="Tools3000\GestureActionExecutor.cs" />
     <Compile Include="Tools3000\LanTransferServer.cs" />
+    <Compile Include="Tools3000\StartupManager.cs" />
+    <Compile Include="Tools3000\TrayIconService.cs" />
+    <Compile Include="Tools3000\ToolsIndexService.cs" />
+    <Compile Include="Tools3000\Search\Pinyin.cs" />
+    <Compile Include="Tools3000\Search\QueryParser.cs" />
+    <Compile Include="Tools3000\Search\LauncherSearchEngine.cs" />
+    <Compile Include="Tools3000\Search\LauncherCatalogs.cs" />
+    <Compile Include="Tools3000\Search\LauncherFileCache.cs" />
+    <Compile Include="Tools3000\Search\HighlightTextBlock.cs" />
+    <Compile Include="Tools3000\Search\LauncherTheme.cs" />
     <Compile Include="Tools3000\LauncherWindow.xaml.cs">
       <DependentUpon>LauncherWindow.xaml</DependentUpon>
     </Compile>
@@ -1348,6 +1359,7 @@
     <Service Include="{508349B6-6B84-4DF5-91F0-309BEEBAD82D}" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Tools3000\Search\PinyinData.bin" />
     <EmbeddedResource Include="Properties\Resource.resx">
       <Generator>ResXFileCodeGenerator</Generator>
       <LastGenOutput>Resource.Designer.cs</LastGenOutput>

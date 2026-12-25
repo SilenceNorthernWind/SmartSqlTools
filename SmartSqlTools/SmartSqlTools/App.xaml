@@ -2,8 +2,7 @@
     x:Class="SmartSqlTools.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:o="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
-    StartupUri="MainWindow.xaml">
+    xmlns:o="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options">
     <Application.Resources>
         <ResourceDictionary>
             <Style

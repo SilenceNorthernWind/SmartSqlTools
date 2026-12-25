@@ -87,6 +87,11 @@ namespace SmartSqlTools.Framework.SqliteModel
 
         public string Extension { get; set; }
 
+        /// <summary>
+        /// 是否为目录。Everything 式搜索需要能直接打开/定位文件夹。
+        /// </summary>
+        public bool IsDirectory { get; set; }
+
         public long Size { get; set; }
 
         public DateTime ModifiedTime { get; set; }
@@ -127,6 +132,6 @@ namespace SmartSqlTools.Framework.SqliteModel
         public string ModifiedText => ModifiedTime == default(DateTime) ? "-" : ModifiedTime.ToString("yyyy-MM-dd HH:mm");
 
         [Ignore]
-        public string KindText => Kind == "Screenshot" ? "截图" : "文件";
+        public string KindText => IsDirectory ? "文件夹" : (Kind == "Screenshot" ? "截图" : "文件");
     }
 }

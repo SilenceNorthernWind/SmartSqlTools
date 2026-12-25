@@ -34,7 +34,16 @@ namespace SmartSqlTools.Tools3000
                 throw new DirectoryNotFoundException($"目录不存在：{rootPath}");
             }
 
-            var root = Path.GetFullPath(rootPath).TrimEnd('\\');
+            // 盘符根目录必须保留 "C:\" 形式：MFT 只接受卷根，索引去重也按 RootPath 精确匹配。
+            var root = Path.GetFullPath(rootPath);
+            if (!(root.Length == 3 && root[1] == ':' && (root[2] == '\\' || root[2] == '/')))
+            {
+                root = root.TrimEnd('\\', '/');
+            }
+            else
+            {
+                root = root.Substring(0, 2) + "\\";
+            }
             var items = new List<ToolsIndexItem>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var isScreenshot = string.Equals(kind, "Screenshot", StringComparison.OrdinalIgnoreCase);
@@ -46,13 +55,14 @@ namespace SmartSqlTools.Tools3000
                 if (MftEnumerator.TryEnumerate(root, out var mftEntries, out var mftError))
                 {
                     mftUsed = true;
-                    result.Message = $"MFT 枚举完成，共 {mftEntries.Count} 个文件";
+                    result.Message = $"MFT 枚举完成，共 {mftEntries.Count} 个条目";
                     result.Mode = "MFT";
                     var added = 0;
                     foreach (var entry in mftEntries)
                     {
                         token.ThrowIfCancellationRequested();
-                        if (isScreenshot && !ImageExtensions.Contains(Path.GetExtension(entry.FullPath)))
+                        if (isScreenshot &&
+                            (entry.IsDirectory || !ImageExtensions.Contains(Path.GetExtension(entry.FullPath))))
                         {
                             continue;
                         }
@@ -60,11 +70,11 @@ namespace SmartSqlTools.Tools3000
                         {
                             continue;
                         }
-                        items.Add(CreateItem(root, kind, entry.FullPath, 0, entry.ModifiedTime));
+                        items.Add(CreateItem(root, kind, entry.FullPath, 0, entry.ModifiedTime, entry.IsDirectory));
                         added++;
                         if (added % 1000 == 0)
                         {
-                            progress?.Invoke($"MFT 已收集 {added} 个文件...");
+                            progress?.Invoke($"MFT 已收集 {added} 个条目...");
                         }
                         if (items.Count >= MaxFiles)
                         {
@@ -86,8 +96,8 @@ namespace SmartSqlTools.Tools3000
 
             result.Items = items;
             result.Message = string.IsNullOrEmpty(result.Message)
-                ? $"{result.Mode} 完成，共 {items.Count} 个文件"
-                : $"{result.Message}；最终保留 {items.Count} 个文件";
+                ? $"{result.Mode} 完成，共 {items.Count} 个条目"
+                : $"{result.Message}；最终保留 {items.Count} 个条目";
             return result;
         }
 
@@ -165,17 +175,39 @@ namespace SmartSqlTools.Tools3000
                 {
                     foreach (var sub in Directory.EnumerateDirectories(dir))
                     {
+                        FileAttributes attrs;
                         try
                         {
-                            var attrs = File.GetAttributes(sub);
-                            if ((attrs & FileAttributes.ReparsePoint) != 0)
-                            {
-                                continue;
-                            }
+                            attrs = File.GetAttributes(sub);
                         }
                         catch
                         {
                             continue;
+                        }
+                        if ((attrs & FileAttributes.ReparsePoint) != 0)
+                        {
+                            continue;
+                        }
+                        // 目录也进入索引，这样 Everything 式搜索可以直接打开文件夹。
+                        // 截图索引只要图片，不收集目录。
+                        if (!isScreenshot &&
+                            (attrs & (FileAttributes.Hidden | FileAttributes.System)) == 0 &&
+                            seen.Add(sub))
+                        {
+                            DateTime modified;
+                            try
+                            {
+                                modified = Directory.GetLastWriteTime(sub);
+                            }
+                            catch
+                            {
+                                modified = DateTime.MinValue;
+                            }
+                            items.Add(CreateItem(root, "File", sub, 0, modified, true));
+                            if (items.Count >= MaxFiles)
+                            {
+                                break;
+                            }
                         }
                         stack.Push(sub);
                     }
@@ -192,7 +224,8 @@ namespace SmartSqlTools.Tools3000
             }
         }
 
-        private static ToolsIndexItem CreateItem(string root, string kind, string fullPath, long size, DateTime modified)
+        private static ToolsIndexItem CreateItem(string root, string kind, string fullPath, long size,
+            DateTime modified, bool isDirectory = false)
         {
             return new ToolsIndexItem
             {
@@ -200,7 +233,8 @@ namespace SmartSqlTools.Tools3000
                 RootPath = root,
                 FullPath = fullPath,
                 FileName = Path.GetFileName(fullPath),
-                Extension = Path.GetExtension(fullPath),
+                Extension = isDirectory ? string.Empty : Path.GetExtension(fullPath),
+                IsDirectory = isDirectory,
                 Size = size,
                 ModifiedTime = modified == default(DateTime) ? DateTime.MinValue : modified,
                 CreateTime = DateTime.Now

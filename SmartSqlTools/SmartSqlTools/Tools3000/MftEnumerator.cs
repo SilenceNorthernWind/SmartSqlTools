@@ -10,6 +10,7 @@ namespace SmartSqlTools.Tools3000
     {
         public string FullPath { get; set; }
         public DateTime ModifiedTime { get; set; }
+        public bool IsDirectory { get; set; }
     }
 
     /// <summary>
@@ -21,6 +22,9 @@ namespace SmartSqlTools.Tools3000
         private const int BufferSize = 1024 * 1024;
         private const int MaxRecords = 400000;
         private const uint FileAttributeDirectory = 0x10;
+        private const uint FileAttributeHidden = 0x2;
+        private const uint FileAttributeSystem = 0x4;
+        private const uint FileAttributeReparsePoint = 0x400;
         private const int ErrorHandleEof = 38;
 
         [StructLayout(LayoutKind.Sequential)]
@@ -36,6 +40,8 @@ namespace SmartSqlTools.Tools3000
             public ulong Parent;
             public string Name;
             public bool IsDirectory;
+            public bool IsHiddenOrSystem;
+            public bool IsReparsePoint;
             public DateTime ModifiedTime;
         }
 
@@ -165,6 +171,8 @@ namespace SmartSqlTools.Tools3000
                                         Parent = parent,
                                         Name = name,
                                         IsDirectory = (attributes & FileAttributeDirectory) != 0,
+                                        IsHiddenOrSystem = (attributes & (FileAttributeHidden | FileAttributeSystem)) != 0,
+                                        IsReparsePoint = (attributes & FileAttributeReparsePoint) != 0,
                                         ModifiedTime = modified
                                     };
                                 }
@@ -236,7 +244,9 @@ namespace SmartSqlTools.Tools3000
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var pair in nodes)
             {
-                if (pair.Value.IsDirectory)
+                // 根节点本身不进入索引；隐藏/系统项和重解析点（junction）跳过，
+                // 否则全盘索引会收集大量系统文件并产生循环路径。
+                if (pair.Key == 5 || pair.Value.IsHiddenOrSystem || pair.Value.IsReparsePoint)
                 {
                     continue;
                 }
@@ -246,7 +256,8 @@ namespace SmartSqlTools.Tools3000
                     entries.Add(new MftEntry
                     {
                         FullPath = path,
-                        ModifiedTime = pair.Value.ModifiedTime
+                        ModifiedTime = pair.Value.ModifiedTime,
+                        IsDirectory = pair.Value.IsDirectory
                     });
                 }
             }

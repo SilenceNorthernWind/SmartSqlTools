@@ -26,6 +26,7 @@ using SmartSqlTools.Tools3000.Capture;
 using SmartSqlTools.Tools3000.Download;
 using SmartSqlTools.Tools3000.Download.BitTorrent;
 using SmartSqlTools.Tools3000.Remote;
+using SmartSqlTools.Tools3000.Search;
 using SmartSqlTools.Views;
 using ZXing;
 using ZXing.Common;
@@ -60,6 +61,7 @@ namespace SmartSqlTools.UserControl
         private bool _downloadLoaded;
         private string _lastCapturedDownloadUrl;
         private CancellationTokenSource _indexCts;
+        private int _fileIndexTotal;
         private bool _loaded;
         private bool _suppressConfigEvents;
 
@@ -137,6 +139,38 @@ namespace SmartSqlTools.UserControl
             RefreshClipboard();
             RefreshIndex("File");
             RefreshIndex("Screenshot");
+            UpdateStartupStatus();
+            UpdateIndexSettingsSummary();
+            ScheduleAutoIndex();
+        }
+
+        /// <summary>
+        /// 参考 Everything 的后台更新：距离上次索引超过配置间隔时，在后台静默更新。
+        /// </summary>
+        private void ScheduleAutoIndex()
+        {
+            if (_config == null || !ToolsIndexService.NeedsAutoRefresh(_config))
+            {
+                return;
+            }
+            if (_config.IndexAllDrives && _config.UseMft && !StartupManager.IsElevated)
+            {
+                SetIndexStatus("File", "全盘索引需要管理员权限，已跳过自动更新；可手动建立索引或重启为管理员。");
+                return;
+            }
+            Dispatcher.BeginInvoke(new Action(RunAutoIndex), DispatcherPriority.Background);
+        }
+
+        private async void RunAutoIndex()
+        {
+            try
+            {
+                await RunIndexAsync("File", _config.FileIndexRoot, true);
+            }
+            catch (Exception ex)
+            {
+                SetIndexStatus("File", "自动索引失败：" + ex.Message);
+            }
         }
 
         private void UcTools3000_Unloaded(object sender, RoutedEventArgs e)
@@ -423,6 +457,14 @@ namespace SmartSqlTools.UserControl
                 TextDbPath.Text = Tools3000ConfigService.ExpandPath(_config.LocalDbPath);
                 TextConfigPath.Text = $"配置文件：{Tools3000ConfigService.ConfigPath}";
                 ChkMft.IsChecked = _config.UseMft;
+                ChkIndexAllDrives.IsChecked = _config.IndexAllDrives;
+                ChkAutoIndex.IsChecked = _config.AutoIndexOnStartup;
+                TextAutoIndexHours.Text = _config.AutoIndexHours.ToString();
+                ChkStartWithWindows.IsChecked = _config.StartWithWindows;
+                ChkStartMinimized.IsChecked = _config.StartMinimized;
+                ChkMinimizeToTray.IsChecked = _config.MinimizeToTray;
+                ChkCloseToTray.IsChecked = _config.CloseToTray;
+                ChkShowTrayIcon.IsChecked = _config.ShowTrayIcon;
 
                 ChkCfgContentIndex.IsChecked = _config.ContentIndexEnabled;
                 ChkContentIndex.IsChecked = _config.ContentIndexEnabled;
@@ -452,6 +494,19 @@ namespace SmartSqlTools.UserControl
                 var launcher = _config.GetModule(Tools3000ConfigService.LauncherModule);
                 ChkModLauncher.IsChecked = launcher?.Enabled ?? false;
                 TextHotkeyLauncher.Text = launcher?.Hotkey ?? string.Empty;
+
+                foreach (ComboBoxItem item in CboLauncherTheme.Items)
+                {
+                    if (string.Equals((string)item.Tag, _config.LauncherTheme, StringComparison.OrdinalIgnoreCase))
+                    {
+                        CboLauncherTheme.SelectedItem = item;
+                        break;
+                    }
+                }
+                if (CboLauncherTheme.SelectedItem == null && CboLauncherTheme.Items.Count > 0)
+                {
+                    CboLauncherTheme.SelectedIndex = 0;
+                }
 
                 var capture = _config.GetModule(Tools3000ConfigService.CaptureModule);
                 ChkModCapture.IsChecked = capture?.Enabled ?? false;
@@ -527,6 +582,30 @@ namespace SmartSqlTools.UserControl
             UpdateModule(Tools3000ConfigService.GestureModule, ChkModGesture.IsChecked == true, TextHotkeyGesture.Text);
             UpdateModule(Tools3000ConfigService.TransferModule, ChkModTransfer.IsChecked == true, TextHotkeyTransfer.Text);
 
+            _config.IndexAllDrives = ChkIndexAllDrives.IsChecked == true;
+            _config.AutoIndexOnStartup = ChkAutoIndex.IsChecked == true;
+            if (int.TryParse(TextAutoIndexHours.Text.Trim(), out var autoHours) && autoHours >= 1)
+            {
+                _config.AutoIndexHours = autoHours;
+            }
+            _config.StartWithWindows = ChkStartWithWindows.IsChecked == true;
+            _config.StartMinimized = ChkStartMinimized.IsChecked == true;
+            _config.MinimizeToTray = ChkMinimizeToTray.IsChecked == true;
+            _config.CloseToTray = ChkCloseToTray.IsChecked == true;
+            _config.ShowTrayIcon = ChkShowTrayIcon.IsChecked == true;
+
+            if (_config.StartWithWindows != StartupManager.IsEnabled)
+            {
+                if (!StartupManager.SetEnabled(_config.StartWithWindows))
+                {
+                    _config.StartWithWindows = StartupManager.IsEnabled;
+                    _suppressConfigEvents = true;
+                    ChkStartWithWindows.IsChecked = _config.StartWithWindows;
+                    _suppressConfigEvents = false;
+                    Oops.God("写入开机启动项失败，请检查安全软件或权限设置");
+                }
+            }
+
             Tools3000ConfigService.Save(_config);
             TextFileRoot.Text = Tools3000ConfigService.ExpandPath(_config.FileIndexRoot);
             TextShotRoot.Text = Tools3000ConfigService.ExpandPath(_config.ScreenshotRoot);
@@ -537,7 +616,73 @@ namespace SmartSqlTools.UserControl
             UpdateGestureState();
             StopTransferServer(true);
             UpdateTransferState();
+            UpdateStartupStatus();
+            UpdateIndexSettingsSummary();
+            (Window.GetWindow(this) as MainWindow)?.ApplyToolsSettings();
             Oops.Success("配置已保存");
+        }
+
+        /// <summary>
+        /// 启动/托盘开关即时生效（参考 Flow Launcher 的设置行为）。
+        /// </summary>
+        private void ToolsBehavior_Changed(object sender, RoutedEventArgs e)
+        {
+            if (!_loaded || _suppressConfigEvents || _config == null)
+            {
+                return;
+            }
+
+            _config.StartMinimized = ChkStartMinimized.IsChecked == true;
+            _config.MinimizeToTray = ChkMinimizeToTray.IsChecked == true;
+            _config.CloseToTray = ChkCloseToTray.IsChecked == true;
+            _config.ShowTrayIcon = ChkShowTrayIcon.IsChecked == true;
+
+            var startWithWindows = ChkStartWithWindows.IsChecked == true;
+            if (startWithWindows != StartupManager.IsEnabled)
+            {
+                if (!StartupManager.SetEnabled(startWithWindows))
+                {
+                    _suppressConfigEvents = true;
+                    ChkStartWithWindows.IsChecked = StartupManager.IsEnabled;
+                    _suppressConfigEvents = false;
+                    startWithWindows = ChkStartWithWindows.IsChecked == true;
+                    Oops.God("写入开机启动项失败，请检查安全软件或权限设置");
+                }
+            }
+            _config.StartWithWindows = startWithWindows;
+
+            Tools3000ConfigService.Save(_config);
+            UpdateStartupStatus();
+            (Window.GetWindow(this) as MainWindow)?.ApplyToolsSettings();
+        }
+
+        private void UpdateStartupStatus()
+        {
+            if (TextStartupStatus == null)
+            {
+                return;
+            }
+            if (!StartupManager.IsEnabled)
+            {
+                TextStartupStatus.Text = "开机自启：未启用（写入当前用户 Run 启动项，登录后隐藏到托盘）";
+                return;
+            }
+            TextStartupStatus.Text = StartupManager.PointsToCurrentExecutable
+                ? "开机自启：已启用 · " + StartupManager.BuildCommand(StartupManager.ExecutablePath, true)
+                : "开机自启：已启用，但指向旧程序路径；保存配置可重新注册";
+        }
+
+        private void UpdateIndexSettingsSummary()
+        {
+            if (TextLastIndex == null || _helper == null || _config == null)
+            {
+                return;
+            }
+            var count = ToolsIndexService.Count(_helper.connstr, "File");
+            var last = _config.LastIndexTime == default(DateTime)
+                ? "尚未建立索引"
+                : "上次更新 " + _config.LastIndexTime.ToString("yyyy-MM-dd HH:mm");
+            TextLastIndex.Text = $"{last} · 当前 {count:N0} 条文件/目录索引";
         }
 
         private void UpdateModule(string name, bool enabled, string hotkey)
@@ -1701,68 +1846,102 @@ namespace SmartSqlTools.UserControl
 
         private async void BtnIndexFile_Click(object sender, RoutedEventArgs e)
         {
-            await RunIndexAsync("File", TextFileRoot.Text);
+            await RunIndexAsync("File", TextFileRoot.Text, false);
         }
 
         private async void BtnIndexShot_Click(object sender, RoutedEventArgs e)
         {
-            await RunIndexAsync("Screenshot", TextShotRoot.Text);
+            await RunIndexAsync("Screenshot", TextShotRoot.Text, false);
         }
 
-        private async Task RunIndexAsync(string kind, string rootText)
+        private async Task RunIndexAsync(string kind, string rootText, bool auto)
         {
             if (_indexCts != null)
             {
-                Oops.Oh("已有索引任务正在运行");
+                if (!auto)
+                {
+                    Oops.Oh("已有索引任务正在运行");
+                }
                 return;
             }
 
-            var root = Tools3000ConfigService.ExpandPath(rootText);
-            if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+            var roots = GetIndexRoots(kind, rootText);
+            if (roots.Count == 0)
             {
-                Oops.Oh("目录不存在，请先选择有效目录");
+                if (!auto)
+                {
+                    Oops.Oh("目录不存在，请先选择有效目录");
+                }
                 return;
             }
-            var normalizedRoot = Path.GetFullPath(root).TrimEnd('\\');
 
+            var useMft = ChkMft.IsChecked == true;
             _indexCts = new CancellationTokenSource();
             var token = _indexCts.Token;
             SetIndexBusy(true, kind);
+            SetIndexStatus(kind, auto ? "正在后台更新索引..." : "正在建立索引...");
 
             try
             {
                 IProgress<string> progress = new Progress<string>(message => SetIndexStatus(kind, message));
-                var useMft = ChkMft.IsChecked == true;
-                var result = await Task.Run(
-                    () => ToolsFileIndexer.Index(normalizedRoot, kind, useMft, progress.Report, token), token);
+                var totalItems = 0;
+                var rootNames = new List<string>();
 
-                if (token.IsCancellationRequested)
+                for (var i = 0; i < roots.Count; i++)
                 {
-                    return;
-                }
-
-                _helper.Execute("DELETE FROM ToolsIndexItem WHERE Kind = ? AND RootPath = ?", kind, normalizedRoot);
-                foreach (var chunk in Chunk(result.Items, 200))
-                {
-                    _helper.Add(chunk);
-                }
-
-                if (kind == "File" && ChkContentIndex.IsChecked == true)
-                {
-                    SetIndexStatus(kind, "正在提取正文（文本类 / docx）...");
-                    var maxFiles = _config?.ContentIndexMaxFiles ?? 5000;
-                    var maxKb = _config?.ContentMaxFileKb ?? 512;
-                    var docs = await Task.Run(
-                        () => ToolsContentIndexer.Extract(result.Items, normalizedRoot, maxFiles, maxKb, progress.Report, token),
-                        token);
                     token.ThrowIfCancellationRequested();
-                    var inserted = ToolsContentIndexer.ReplaceRoot(_helper, normalizedRoot, docs, progress.Report, token);
-                    result.Message = $"{result.Message}；正文索引 {inserted} 篇";
+                    var root = roots[i];
+                    var prefix = roots.Count > 1 ? $"({i + 1}/{roots.Count}) " : string.Empty;
+                    SetIndexStatus(kind, $"{prefix}正在扫描 {root} ...");
+
+                    var result = await Task.Run(
+                        () => ToolsFileIndexer.Index(root, kind, useMft, progress.Report, token), token);
+                    token.ThrowIfCancellationRequested();
+
+                    SetIndexStatus(kind, $"{prefix}正在写入 {root} 索引...");
+                    await Task.Run(
+                        () => ToolsIndexService.ReplaceRoot(_helper.connstr, kind, root, result.Items,
+                            progress.Report, token), token);
+
+                    if (kind == "File" && ChkContentIndex.IsChecked == true)
+                    {
+                        SetIndexStatus(kind, $"{prefix}正在提取正文（文本类 / docx）...");
+                        var maxFiles = _config?.ContentIndexMaxFiles ?? 5000;
+                        var maxKb = _config?.ContentMaxFileKb ?? 512;
+                        var docs = await Task.Run(
+                            () => ToolsContentIndexer.Extract(result.Items, root, maxFiles, maxKb,
+                                progress.Report, token), token);
+                        token.ThrowIfCancellationRequested();
+                        var inserted = ToolsContentIndexer.ReplaceRoot(_helper, root, docs, progress.Report, token);
+                        result.Message = $"{result.Message}；正文索引 {inserted} 篇";
+                    }
+
+                    totalItems += result.Items.Count;
+                    var name = Path.GetFileName(root.TrimEnd('\\'));
+                    rootNames.Add(string.IsNullOrEmpty(name) ? root : name);
                 }
 
+                await Task.Run(() => ToolsIndexService.PruneRoots(_helper.connstr, kind, roots), token);
+
+                if (kind == "File")
+                {
+                    _config.LastIndexTime = DateTime.Now;
+                    Tools3000ConfigService.Save(_config);
+                    LauncherFileCache.Invalidate();
+                }
+
+                var message = $"{roots.Count} 个目录 · {totalItems:N0} 个条目";
+                if (rootNames.Count > 0)
+                {
+                    message += " · " + string.Join("、", rootNames.Take(6));
+                }
                 RefreshIndex(kind);
-                SetIndexStatus(kind, result.Message);
-                Oops.Success(result.Message);
+                SetIndexStatus(kind, message);
+                UpdateIndexSettingsSummary();
+                if (!auto)
+                {
+                    Oops.Success("索引完成：" + message);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -1771,7 +1950,10 @@ namespace SmartSqlTools.UserControl
             catch (Exception ex)
             {
                 SetIndexStatus(kind, "索引失败：" + ex.Message);
-                Oops.God("索引失败：" + ex.Message);
+                if (!auto)
+                {
+                    Oops.God("索引失败：" + ex.Message);
+                }
             }
             finally
             {
@@ -1779,6 +1961,31 @@ namespace SmartSqlTools.UserControl
                 _indexCts = null;
                 SetIndexBusy(false, kind);
             }
+        }
+
+        private List<string> GetIndexRoots(string kind, string rootText)
+        {
+            var roots = new List<string>();
+            if (kind == "File" && ChkIndexAllDrives.IsChecked == true)
+            {
+                return ToolsIndexService.GetFileRoots(new Tools3000Config { IndexAllDrives = true });
+            }
+            foreach (var part in (rootText ?? string.Empty).Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                try
+                {
+                    var root = ToolsIndexService.NormalizeRoot(part);
+                    if (!string.IsNullOrEmpty(root) && Directory.Exists(root) &&
+                        !roots.Contains(root, StringComparer.OrdinalIgnoreCase))
+                    {
+                        roots.Add(root);
+                    }
+                }
+                catch
+                {
+                }
+            }
+            return roots;
         }
 
         private void SetIndexBusy(bool busy, string kind)
@@ -1819,18 +2026,20 @@ namespace SmartSqlTools.UserControl
 
         private void RefreshIndex(string kind)
         {
-            var list = _helper.GetList<ToolsIndexItem>(x => x.Kind == kind)
-                .OrderByDescending(x => x.IsFavorite)
-                .ThenByDescending(x => x.ModifiedTime)
-                .ToList();
+            // 全盘索引可能有几十万条，管理列表只加载最近 5000 条，搜索走启动器缓存/正文索引。
             if (kind == "File")
             {
-                _fileItems = list;
+                _fileIndexTotal = ToolsIndexService.Count(_helper.connstr, "File");
+                _fileItems = _helper.db.Query<ToolsIndexItem>(
+                    "SELECT * FROM ToolsIndexItem WHERE Kind = ? ORDER BY IsFavorite DESC, ModifiedTime DESC LIMIT 5000",
+                    "File");
                 ApplyIndexFilter("File");
             }
             else
             {
-                _shotItems = list;
+                _shotItems = _helper.db.Query<ToolsIndexItem>(
+                    "SELECT * FROM ToolsIndexItem WHERE Kind = ? ORDER BY IsFavorite DESC, ModifiedTime DESC LIMIT 5000",
+                    "Screenshot");
                 ApplyIndexFilter("Screenshot");
             }
         }
@@ -1880,9 +2089,18 @@ namespace SmartSqlTools.UserControl
             if (kind == "File")
             {
                 GridFile.ItemsSource = list;
-                TextFileStatus.Text = contentNote.Length > 0
-                    ? $"共 {list.Count} 条 · {contentNote}"
-                    : $"共 {list.Count} 条";
+                if (contentNote.Length > 0)
+                {
+                    TextFileStatus.Text = $"共 {list.Count} 条 · {contentNote}";
+                }
+                else if (keyword.Length == 0 && _fileIndexTotal > list.Count)
+                {
+                    TextFileStatus.Text = $"共 {_fileIndexTotal:N0} 条索引，列表显示最近 {list.Count:N0} 条";
+                }
+                else
+                {
+                    TextFileStatus.Text = $"共 {list.Count:N0} 条";
+                }
             }
             else
             {
@@ -2119,6 +2337,34 @@ namespace SmartSqlTools.UserControl
         private void BtnOpenLauncher_Click(object sender, RoutedEventArgs e)
         {
             ShowLauncher();
+        }
+
+        private void CboLauncherTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_suppressConfigEvents || _config == null)
+            {
+                return;
+            }
+            var tag = (CboLauncherTheme.SelectedItem as ComboBoxItem)?.Tag as string;
+            if (string.IsNullOrEmpty(tag))
+            {
+                return;
+            }
+            _config.LauncherTheme = tag;
+            Tools3000ConfigService.Save(_config);
+            _launcher?.ApplyTheme(tag);
+        }
+
+        /// <summary>
+        /// 供托盘菜单/单实例唤起调用；未加载时先完成初始化。
+        /// </summary>
+        public void InvokeExternalAction(string action)
+        {
+            if (!_loaded)
+            {
+                UcTools3000_Loaded(this, new RoutedEventArgs());
+            }
+            HandleModuleAction(action);
         }
 
         private void ShowLauncher()

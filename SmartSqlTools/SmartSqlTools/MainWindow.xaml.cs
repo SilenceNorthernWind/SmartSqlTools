@@ -13,6 +13,7 @@ using System.Threading.Tasks;
 using System.Runtime.CompilerServices;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Threading;
 using SmartSqlTools.Framework;
 using SmartSqlTools.Framework.SqliteModel;
 using SmartSqlTools.Annotations;
@@ -20,6 +21,7 @@ using SmartSqlTools.DocUtils;
 using SmartSqlTools.Framework.Const;
 using SmartSqlTools.Helper;
 using SmartSqlTools.UserControl;
+using SmartSqlTools.Tools3000;
 using SmartSqlTools.Views;
 using ComboBox = System.Windows.Controls.ComboBox;
 using FontAwesome = FontAwesome.WPF.FontAwesome;
@@ -40,6 +42,14 @@ namespace SmartSqlTools
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
         private ConnectConfigs SelectendConnection = null;
+        private Tools3000Config _toolsConfig;
+        private TrayIconService _tray;
+        private bool _exiting;
+
+        /// <summary>
+        /// 开机自启或 --minimized 启动时为 true，窗口加载后直接隐藏到托盘。
+        /// </summary>
+        public bool StartHidden { get; set; }
 
         #region
 
@@ -64,8 +74,167 @@ namespace SmartSqlTools
         {
             InitializeComponent();
             DataContext = this;
+            _toolsConfig = Tools3000ConfigService.Load();
             // 本地助手需要在窗口句柄就绪后尽早初始化，保证全局热键/剪贴板监听可用
             SourceInitialized += (s, e) => UcTools3000View.EnsureInitialized();
+            Loaded += MainWindow_ShellLoaded;
+            Closing += MainWindow_Closing;
+            StateChanged += MainWindow_StateChanged;
+            Application.Current.Exit += (s, e) =>
+            {
+                _exiting = true;
+                _tray?.Dispose();
+            };
+        }
+
+        private void MainWindow_ShellLoaded(object sender, RoutedEventArgs e)
+        {
+            if (_tray == null)
+            {
+                _tray = new TrayIconService(
+                    ToggleMainWindow,
+                    () => InvokeToolsAction("launcher", false),
+                    () => InvokeToolsAction("capture", false),
+                    () => InvokeToolsAction("clipboard", true),
+                    () => InvokeToolsAction("settings", true),
+                    ExitApplication);
+            }
+            _tray.Visible = _toolsConfig == null || _toolsConfig.ShowTrayIcon;
+            if (StartHidden)
+            {
+                StartHidden = false;
+                // 启动时隐藏必须保留托盘入口，否则无法找回窗口
+                _tray.Visible = true;
+                HideToTray(false);
+                Opacity = 1;
+            }
+        }
+
+        private void ToggleMainWindow()
+        {
+            if (IsVisible && WindowState != WindowState.Minimized)
+            {
+                if (IsActive)
+                {
+                    HideToTray(false);
+                }
+                else
+                {
+                    ShowMainWindow();
+                }
+                return;
+            }
+            ShowMainWindow();
+        }
+
+        public void ShowMainWindow()
+        {
+            if (!IsVisible)
+            {
+                Show();
+            }
+            if (WindowState == WindowState.Minimized)
+            {
+                WindowState = WindowState.Normal;
+            }
+            ShowInTaskbar = true;
+            Activate();
+            // 从托盘唤起时确保窗口到前台
+            Topmost = true;
+            Topmost = false;
+        }
+
+        public void OpenLauncher()
+        {
+            if (!IsLoaded)
+            {
+                Dispatcher.BeginInvoke(new Action(OpenLauncher), DispatcherPriority.Loaded);
+                return;
+            }
+            UcTools3000View.EnsureInitialized();
+            UcTools3000View.InvokeExternalAction("launcher");
+        }
+
+        private void EnsureToolsInitialized()
+        {
+            if (IsLoaded)
+            {
+                UcTools3000View.EnsureInitialized();
+            }
+        }
+
+        private void InvokeToolsAction(string action, bool showMain)
+        {
+            if (!IsLoaded)
+            {
+                Dispatcher.BeginInvoke(new Action(() => InvokeToolsAction(action, showMain)), DispatcherPriority.Loaded);
+                return;
+            }
+            UcTools3000View.EnsureInitialized();
+            if (showMain)
+            {
+                ShowMainWindow();
+            }
+            Dispatcher.BeginInvoke(new Action(() => UcTools3000View.InvokeExternalAction(action)));
+        }
+
+        private void HideToTray(bool notify)
+        {
+            Hide();
+            if (notify)
+            {
+                _tray?.ShowBalloon("SmartSqlTools 仍在后台运行", "左键托盘图标恢复主界面，或按 Ctrl+Alt+Space 打开启动器。");
+            }
+        }
+
+        private void MainWindow_StateChanged(object sender, EventArgs e)
+        {
+            if (_exiting || WindowState != WindowState.Minimized)
+            {
+                return;
+            }
+            // 托盘图标隐藏时不能把窗口藏掉，否则用户无法找回。
+            if (_toolsConfig != null && _toolsConfig.MinimizeToTray && _tray != null && _tray.Visible)
+            {
+                HideToTray(true);
+            }
+        }
+
+        private void MainWindow_Closing(object sender, CancelEventArgs e)
+        {
+            if (_exiting)
+            {
+                return;
+            }
+            if (_toolsConfig != null && _toolsConfig.CloseToTray && _tray != null && _tray.Visible)
+            {
+                e.Cancel = true;
+                HideToTray(true);
+                return;
+            }
+            _exiting = true;
+            _tray?.Dispose();
+            _tray = null;
+        }
+
+        private void ExitApplication()
+        {
+            _exiting = true;
+            _tray?.Dispose();
+            _tray = null;
+            Application.Current.Shutdown();
+        }
+
+        /// <summary>
+        /// 设置页保存后重新读取配置，让托盘图标和最小化行为立即生效。
+        /// </summary>
+        public void ApplyToolsSettings()
+        {
+            _toolsConfig = Tools3000ConfigService.Load();
+            if (_tray != null)
+            {
+                _tray.Visible = _toolsConfig.ShowTrayIcon;
+            }
         }
 
         /// <summary>

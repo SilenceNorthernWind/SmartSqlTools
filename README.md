@@ -90,12 +90,13 @@ SmartSqlTools 源自 **SmartSqlT** Git 开源项目（原 SmartSQL 的衍生版�
   - 模块开关、全局热键、索引目录与本地库路径统一放在 `Tools3000Config.xml`，随程序目录分发，目录不可写时自动回落到 `%APPDATA%\SmartSQL`。
   - 剪贴板历史与文件/截图索引复用现有 `SQLiteHelper` 数据访问层写入本地库，业务库仍然只读元数据。
   - 剪贴板通过 `AddClipboardFormatListener + WM_CLIPBOARDUPDATE` 捕获文本、文件列表与图片，做 SHA-256 去重并按上限自动清理非收藏记录。
-  - 文件索引优先使用 `FSCTL_ENUM_USN_DATA` 读取 MFT（盘符根目录且需要管理员权限），不可用时自动回落到目录扫描；索引结果支持搜索、收藏、双击标签/备注编辑。
+  - 文件索引优先使用 `FSCTL_ENUM_USN_DATA` 读取 MFT（盘符根目录且需要管理员权限），不可用时自动回落到目录扫描；索引结果支持搜索、收藏、双击标签/备注编辑。参考 Everything 与 Flow Launcher：可一键索引所有本地固定磁盘（跳过隐藏/系统文件与 junction），目录与文件同时入索引；支持分号分隔多个索引目录，按配置的小时间隔在启动后后台自动更新，索引完成会刷新启动器共享缓存。
+  - 启动与托盘参考 Flow Launcher：设置页可开启开机自启（写入当前用户 `Run` 启动项并带 `--minimized`）、启动时最小化、最小化/关闭到托盘、显示或隐藏托盘图标；托盘左键切换主窗口，右键提供启动器、区域截图、剪贴板、设置与退出。程序使用 Mutex + 命名管道保证单实例，第二次启动会把 `--launcher` 等参数转交给已运行实例；主窗口与启动器均支持 `--minimized` 隐藏启动。
   - 正文检索使用 SQLite FTS5（trigram）建立本地全文索引，覆盖常见文本/源码后缀与 `.docx`，单个文件默认最大 512 KB、最多 5000 篇，可在设置中调整。
   - 全局热键通过 `RegisterHotKey + WM_HOTKEY` 注册，默认 `Ctrl+Alt+C / Ctrl+Alt+F / Ctrl+Alt+S / Ctrl+Alt+Space / Ctrl+Alt+A` 分别定位剪贴板、文件索引、截图索引、快速启动与区域截图；热键触发时会自动切到左侧“本地助手”。WM_HOTKEY 回调会先切回 Dispatcher 队列再执行截图/启动器等阻塞动作，避免在消息钩子里嵌套 `ShowDialog` 导致“按键没反应”。设置页的热键输入框支持点击后直接按下组合键录入并立即生效，Esc / Backspace 清空。
   - 搜索结果、剪贴板与索引均可导出为 Excel（复用 EPPlus）或 Markdown 文档。
   - 输入监听基于 `WH_KEYBOARD_LL` 低级键盘钩子，默认关闭，仅在内存展示按键与前台窗口，不落盘、不上传。
-  - 快速启动器参考 GeekDesk：Ctrl+Alt+Space 唤起，支持文件名、路径、网址与正文关键词，Enter 打开、Ctrl+Enter 定位、空格预览。
+  - 快速启动器参考 WinShun / GeekDesk / Everything：Ctrl+Alt+Space 唤起，顶部为搜索框与“全部 / 文件 / 内容 / 应用 / 设置 / 动作”范围切换，第二行为文件类型胶囊（文件夹、文档、图片、视频、音频、压缩包、程序、代码、其他）。支持中文拼音全拼与首字母（如“ndbg”匹配“年度报告”）、英文单词首字母、`"短语"`、`!排除`、`ext:pdf,docx`、`*.pdf`、`size:>10mb`、`dm:7d`（最近 7 天）、`type:图片`、`|` 或分组等语法；结果按名称 / 全拼 / 首字母 / 路径评分排序，正文命中来自 FTS5。文件索引由跨窗口共享的后台缓存加载（最多 30 万条，中文标题的拼音在后台预热），打开即搜，底栏实时显示当前索引条数与加载状态；文件夹结果可直接打开或定位到父目录。结果右键支持打开、打开所在位置、复制路径、复制文件名与属性。底栏支持最匹配 / 最新 / 最早排序，Enter 打开、Ctrl+Enter 定位、Tab 切换范围、Alt+P 预览、空格预览、Esc 关闭。外观可在设置页选择跟随系统 / 浅色 / 深色，浅色卡片与深色卡片分别采用 WinShun 的配色令牌，窗口启用 DWM 圆角。
   - 区域截图改为“先冻结整屏到窗口，再在冻结画面上拖选”，窗口位置与尺寸在 `OnSourceInitialized` 里按虚拟屏幕与 DPI 换算确定，避免首帧按默认尺寸绘制导致鼠标事件落在窗口外；支持多显示器虚拟屏幕与高 DPI。左键拖选提交、右键/Esc 取消、Enter 确认；GIF 录制复用同一选择层。图像处理使用系统 GDI+，不额外引入 SkiaSharp。
   - 空格键预览参考 QuickLook：图片、文本、`.docx` 与文件元信息，Esc 关闭、Enter 打开。
   - 下载器参考 IDM / NovaDown / OB2：HTTP(S) 直链自动探测 `Content-Length` 与 `Range`，大于 4 MB 时按 8 段并发下载；FTP 使用 `FtpWebRequest` 支持被动模式、二进制传输与 `ContentOffset` 断点续传；`.torrent` 与本机/远程种子文件、`magnet:` 磁力链接统一进入同一任务队列。浏览器下载链接可从剪贴板自动捕获（可配置自动开始），任务列表支持拖拽种子或链接。磁力/BT 由内置引擎处理：解析 btih（hex/Base32）、通过 HTTP(S)/UDP tracker 发现 peer、用 BEP10 扩展协议与 ut_metadata 拉取种子元数据、按 16 KB 块请求并逐 piece SHA-1 校验，支持多文件与断点续传。未实现 DHT、PEX、协议加密与上传，因此冷门种子可能因缺少做种者而失败，界面会给出明确原因。

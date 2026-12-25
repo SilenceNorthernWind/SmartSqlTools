@@ -98,6 +98,21 @@ namespace SmartSqlTools.Tools3000
         public int RemotePort { get; set; }
         public string RemotePsk { get; set; }
         public bool RemoteRequireApproval { get; set; }
+        public string LauncherTheme { get; set; } = "System";
+
+        // 启动与托盘（参考 Flow Launcher 的 StartupManager / NotifyIcon 行为）
+        public bool StartWithWindows { get; set; }
+        public bool StartMinimized { get; set; }
+        public bool MinimizeToTray { get; set; } = true;
+        public bool CloseToTray { get; set; }
+        public bool ShowTrayIcon { get; set; } = true;
+
+        // 文件索引（Everything 式全盘搜索）
+        public bool IndexAllDrives { get; set; }
+        public bool AutoIndexOnStartup { get; set; } = true;
+        public int AutoIndexHours { get; set; } = 6;
+        public DateTime LastIndexTime { get; set; }
+
         public List<ToolsModuleConfig> Modules { get; set; } = new List<ToolsModuleConfig>();
         public List<GestureConfig> Gestures { get; set; } = new List<GestureConfig>();
 
@@ -140,6 +155,16 @@ namespace SmartSqlTools.Tools3000
                 RemotePort = RemotePort,
                 RemotePsk = RemotePsk,
                 RemoteRequireApproval = RemoteRequireApproval,
+                LauncherTheme = LauncherTheme,
+                StartWithWindows = StartWithWindows,
+                StartMinimized = StartMinimized,
+                MinimizeToTray = MinimizeToTray,
+                CloseToTray = CloseToTray,
+                ShowTrayIcon = ShowTrayIcon,
+                IndexAllDrives = IndexAllDrives,
+                AutoIndexOnStartup = AutoIndexOnStartup,
+                AutoIndexHours = AutoIndexHours,
+                LastIndexTime = LastIndexTime,
                 Modules = Modules.Select(x => x.Clone()).ToList(),
                 Gestures = Gestures.Select(x => x.Clone()).ToList()
             };
@@ -246,6 +271,16 @@ namespace SmartSqlTools.Tools3000
                 config.RemotePort = ReadInt(root, "RemotePort", config.RemotePort);
                 config.RemotePsk = ReadString(root, "RemotePsk", config.RemotePsk);
                 config.RemoteRequireApproval = ReadBool(root, "RemoteRequireApproval", config.RemoteRequireApproval);
+                config.LauncherTheme = ReadString(root, "LauncherTheme", config.LauncherTheme);
+                config.StartWithWindows = ReadBool(root, "StartWithWindows", config.StartWithWindows);
+                config.StartMinimized = ReadBool(root, "StartMinimized", config.StartMinimized);
+                config.MinimizeToTray = ReadBool(root, "MinimizeToTray", config.MinimizeToTray);
+                config.CloseToTray = ReadBool(root, "CloseToTray", config.CloseToTray);
+                config.ShowTrayIcon = ReadBool(root, "ShowTrayIcon", config.ShowTrayIcon);
+                config.IndexAllDrives = ReadBool(root, "IndexAllDrives", config.IndexAllDrives);
+                config.AutoIndexOnStartup = ReadBool(root, "AutoIndexOnStartup", config.AutoIndexOnStartup);
+                config.AutoIndexHours = ReadInt(root, "AutoIndexHours", config.AutoIndexHours);
+                config.LastIndexTime = ReadDate(root, "LastIndexTime", config.LastIndexTime);
 
                 var gestureRoot = root.Element("Gestures");
                 if (gestureRoot != null)
@@ -319,6 +354,16 @@ namespace SmartSqlTools.Tools3000
                     new XElement("RemotePort", config.RemotePort),
                     new XElement("RemotePsk", config.RemotePsk ?? string.Empty),
                     new XElement("RemoteRequireApproval", config.RemoteRequireApproval.ToString().ToLowerInvariant()),
+                    new XElement("LauncherTheme", config.LauncherTheme ?? "System"),
+                    new XElement("StartWithWindows", config.StartWithWindows.ToString().ToLowerInvariant()),
+                    new XElement("StartMinimized", config.StartMinimized.ToString().ToLowerInvariant()),
+                    new XElement("MinimizeToTray", config.MinimizeToTray.ToString().ToLowerInvariant()),
+                    new XElement("CloseToTray", config.CloseToTray.ToString().ToLowerInvariant()),
+                    new XElement("ShowTrayIcon", config.ShowTrayIcon.ToString().ToLowerInvariant()),
+                    new XElement("IndexAllDrives", config.IndexAllDrives.ToString().ToLowerInvariant()),
+                    new XElement("AutoIndexOnStartup", config.AutoIndexOnStartup.ToString().ToLowerInvariant()),
+                    new XElement("AutoIndexHours", config.AutoIndexHours),
+                    new XElement("LastIndexTime", config.LastIndexTime == default(DateTime) ? string.Empty : config.LastIndexTime.ToString("o")),
                     new XElement("Modules",
                         config.Modules.Select(m => new XElement("Module",
                             new XAttribute("Name", m.Name ?? string.Empty),
@@ -362,6 +407,16 @@ namespace SmartSqlTools.Tools3000
                 RemotePort = 18766,
                 RemotePsk = "SmartSqlTools",
                 RemoteRequireApproval = true,
+                LauncherTheme = "System",
+                StartWithWindows = false,
+                StartMinimized = false,
+                MinimizeToTray = true,
+                CloseToTray = false,
+                ShowTrayIcon = true,
+                IndexAllDrives = false,
+                AutoIndexOnStartup = true,
+                AutoIndexHours = 6,
+                LastIndexTime = default(DateTime),
                 Modules = new List<ToolsModuleConfig>
                 {
                     new ToolsModuleConfig { Name = ClipboardModule, Enabled = true, Hotkey = "Ctrl+Alt+C" },
@@ -423,6 +478,16 @@ namespace SmartSqlTools.Tools3000
         {
             var element = parent.Element(name);
             if (element != null && int.TryParse(element.Value.Trim(), out var value))
+            {
+                return value;
+            }
+            return defaultValue;
+        }
+
+        private static DateTime ReadDate(XElement parent, string name, DateTime defaultValue)
+        {
+            var element = parent.Element(name);
+            if (element != null && DateTime.TryParse(element.Value.Trim(), out var value))
             {
                 return value;
             }

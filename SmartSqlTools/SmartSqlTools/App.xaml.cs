@@ -1,5 +1,8 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
+using System.IO.Pipes;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,12 +14,17 @@ using NLog.Config;
 using NLog.Targets;
 using NLog;
 using SmartSqlTools.Helper;
+using SmartSqlTools.Tools3000;
 
 namespace SmartSqlTools
 {
     public partial class App
     {
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
+        private const string InstanceMutexPrefix = "SmartSqlTools_Unique_Application_Mutex_";
+        private const string InstancePipePrefix = "SmartSqlTools_Instance_Pipe_";
+        private static Mutex _instanceMutex;
+
         public App()
         {
 
@@ -32,6 +40,138 @@ namespace SmartSqlTools
             //UI线程未捕获异常处理事件
             this.DispatcherUnhandledException += App_DispatcherUnhandledException;
             base.OnStartup(e);
+
+            var args = e.Args ?? new string[0];
+            bool firstInstance;
+            _instanceMutex = new Mutex(true, InstanceMutexPrefix + Environment.UserName, out firstInstance);
+            if (!firstInstance)
+            {
+                // 参考 Flow Launcher：第二个实例把参数通过命名管道发给已运行实例
+                SendToFirstInstance(args);
+                Shutdown();
+                return;
+            }
+
+            StartPipeServer();
+
+            var config = Tools3000ConfigService.Load();
+            // 配置与注册表不一致时（移动目录/外部清理）按配置重新注册。
+            if (config.StartWithWindows != StartupManager.IsEnabled)
+            {
+                StartupManager.SetEnabled(config.StartWithWindows);
+            }
+            var minimized = HasArgument(args, StartupManager.MinimizedArgument) || config.StartMinimized;
+            var showLauncher = HasArgument(args, "--launcher");
+            var window = new MainWindow { StartHidden = minimized };
+            if (minimized)
+            {
+                // 避免启动时窗口闪现
+                window.Opacity = 0;
+            }
+            MainWindow = window;
+            window.Show();
+            if (showLauncher)
+            {
+                Dispatcher.BeginInvoke(new Action(window.OpenLauncher), DispatcherPriority.ApplicationIdle);
+            }
+        }
+
+        private static bool HasArgument(string[] args, string value)
+        {
+            return args != null && args.Any(x => string.Equals((x ?? string.Empty).Trim(), value, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static string PipeName
+        {
+            get { return InstancePipePrefix + Environment.UserName; }
+        }
+
+        private static void SendToFirstInstance(string[] args)
+        {
+            try
+            {
+                using (var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out))
+                {
+                    client.Connect(2000);
+                    using (var writer = new StreamWriter(client, Encoding.UTF8))
+                    {
+                        writer.Write(string.Join(" ", args ?? new string[0]));
+                        writer.Flush();
+                    }
+                }
+            }
+            catch
+            {
+                // 已运行实例可能正在退出，忽略即可
+            }
+        }
+
+        private void StartPipeServer()
+        {
+            var thread = new Thread(() =>
+            {
+                while (true)
+                {
+                    try
+                    {
+                        using (var server = new NamedPipeServerStream(PipeName, PipeDirection.In, 1,
+                                   PipeTransmissionMode.Byte, PipeOptions.None))
+                        {
+                            server.WaitForConnection();
+                            string message;
+                            using (var reader = new StreamReader(server, Encoding.UTF8))
+                            {
+                                message = reader.ReadToEnd();
+                            }
+                            Dispatcher.BeginInvoke(new Action(() => HandleSecondInstance(message)));
+                        }
+                    }
+                    catch
+                    {
+                        Thread.Sleep(800);
+                    }
+                }
+            })
+            {
+                IsBackground = true,
+                Name = "SmartSqlTools.SingleInstance"
+            };
+            thread.Start();
+        }
+
+        private void HandleSecondInstance(string message)
+        {
+            var args = (message ?? string.Empty).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var window = MainWindow as MainWindow;
+            if (window == null)
+            {
+                return;
+            }
+            if (HasArgument(args, "--launcher"))
+            {
+                window.OpenLauncher();
+                return;
+            }
+            if (HasArgument(args, StartupManager.MinimizedArgument))
+            {
+                // 开机自启的第二个实例不抢焦点
+                return;
+            }
+            window.ShowMainWindow();
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            try
+            {
+                _instanceMutex?.ReleaseMutex();
+            }
+            catch
+            {
+            }
+            _instanceMutex?.Dispose();
+            _instanceMutex = null;
+            base.OnExit(e);
         }
 
         void App_Startup(object sender, StartupEventArgs e)
