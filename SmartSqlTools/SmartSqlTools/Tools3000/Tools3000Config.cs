@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Xml.Linq;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace SmartSqlTools.Tools3000
 {
@@ -98,6 +100,16 @@ namespace SmartSqlTools.Tools3000
         public int RemotePort { get; set; }
         public string RemotePsk { get; set; }
         public bool RemoteRequireApproval { get; set; }
+
+        // 远程控制：可信设备免审批、局域网发现与 KVM 直控（参考 Oink 的配对后直控）
+        public bool RemoteAutoApproveTrusted { get; set; } = true;
+        public int RemoteDiscoveryPort { get; set; } = 18767;
+        public bool RemoteKvmEdgeEnabled { get; set; } = true;
+
+        // 资源管理器右键菜单（参考 PowerToys 的 Shell 扩展注册）
+        public bool ShellIntegrationEnabled { get; set; }
+        public bool ShellPreviewVerbEnabled { get; set; }
+
         public string LauncherTheme { get; set; } = "System";
 
         // 启动与托盘（参考 Flow Launcher 的 StartupManager / NotifyIcon 行为）
@@ -155,6 +167,11 @@ namespace SmartSqlTools.Tools3000
                 RemotePort = RemotePort,
                 RemotePsk = RemotePsk,
                 RemoteRequireApproval = RemoteRequireApproval,
+                RemoteAutoApproveTrusted = RemoteAutoApproveTrusted,
+                RemoteDiscoveryPort = RemoteDiscoveryPort,
+                RemoteKvmEdgeEnabled = RemoteKvmEdgeEnabled,
+                ShellIntegrationEnabled = ShellIntegrationEnabled,
+                ShellPreviewVerbEnabled = ShellPreviewVerbEnabled,
                 LauncherTheme = LauncherTheme,
                 StartWithWindows = StartWithWindows,
                 StartMinimized = StartMinimized,
@@ -187,6 +204,20 @@ namespace SmartSqlTools.Tools3000
 
         private static readonly object SyncRoot = new object();
         private static string _configPath;
+        private static string _legacyConfigPath;
+
+        /// <summary>
+        /// 设置结构版本。参考 PowerToys SettingsUtils：版本号 + 迁移链 + 备份。
+        /// 0/1 = 旧 XML 或无版本 JSON，2 = 远程信任 / Shell 菜单 / 主题。
+        /// </summary>
+        public const int CurrentSchemaVersion = 2;
+
+        private static readonly JsonSerializerSettings SerializerSettings = new JsonSerializerSettings
+        {
+            ObjectCreationHandling = ObjectCreationHandling.Replace,
+            NullValueHandling = NullValueHandling.Ignore,
+            DateParseHandling = DateParseHandling.DateTime
+        };
 
         public static string ConfigPath
         {
@@ -206,21 +237,42 @@ namespace SmartSqlTools.Tools3000
             }
         }
 
+        /// <summary>
+        /// 旧版 XML 配置路径，仅用于首次启动迁移。
+        /// </summary>
+        public static string LegacyConfigPath
+        {
+            get
+            {
+                if (_legacyConfigPath == null)
+                {
+                    lock (SyncRoot)
+                    {
+                        if (_legacyConfigPath == null)
+                        {
+                            _legacyConfigPath = ResolveLegacyPath(ConfigPath);
+                        }
+                    }
+                }
+                return _legacyConfigPath;
+            }
+        }
+
         private static string ResolveConfigPath()
         {
             var exeDir = AppDomain.CurrentDomain.BaseDirectory;
-            var exePath = Path.Combine(exeDir, "Tools3000Config.xml");
-            if (File.Exists(exePath))
+            var exeJson = Path.Combine(exeDir, "Tools3000Config.json");
+            if (File.Exists(exeJson))
             {
-                return exePath;
+                return exeJson;
             }
             try
             {
-                // 检查程序目录写权限
+                // 检查程序目录写权限；只读目录下即使有旧 XML 也要迁移到 APPDATA。
                 var probe = Path.Combine(exeDir, ".tools3000.write.test");
                 File.WriteAllText(probe, "1", Encoding.UTF8);
                 File.Delete(probe);
-                return exePath;
+                return exeJson;
             }
             catch
             {
@@ -231,100 +283,166 @@ namespace SmartSqlTools.Tools3000
                 {
                     Directory.CreateDirectory(fallbackDir);
                 }
-                return Path.Combine(fallbackDir, "Tools3000Config.xml");
+                return Path.Combine(fallbackDir, "Tools3000Config.json");
             }
+        }
+
+        private static string ResolveLegacyPath(string jsonPath)
+        {
+            var candidates = new[]
+            {
+                Path.Combine(Path.GetDirectoryName(jsonPath) ?? string.Empty, "Tools3000Config.xml"),
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Tools3000Config.xml"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "SmartSQL", "Tools3000Config.xml")
+            };
+            return candidates.FirstOrDefault(File.Exists) ?? candidates[0];
         }
 
         public static Tools3000Config Load()
         {
-            var config = CreateDefault();
-            try
+            lock (SyncRoot)
             {
-                if (!File.Exists(ConfigPath))
+                var config = TryLoadJson(ConfigPath);
+                if (config != null)
+                {
+                    return config;
+                }
+
+                // XML -> JSON 一次性迁移：保留原 XML 不删除，方便回退。
+                try
+                {
+                    var legacy = LegacyConfigPath;
+                    if (File.Exists(legacy))
+                    {
+                        config = LoadXml(legacy);
+                        EnsureDefaults(config);
+                        Save(config);
+                        return config;
+                    }
+                }
+                catch
+                {
+                    // 迁移失败时继续使用默认配置，避免工具无法打开
+                }
+
+                config = CreateDefault();
+                try
                 {
                     Save(config);
-                    return config;
                 }
-
-                var doc = XDocument.Load(ConfigPath);
-                var root = doc.Root;
-                if (root == null)
+                catch
                 {
-                    return config;
                 }
-
-                config.LocalDbPath = ReadString(root, "LocalDbPath", config.LocalDbPath);
-                config.FileIndexRoot = ReadString(root, "FileIndexRoot", config.FileIndexRoot);
-                config.ScreenshotRoot = ReadString(root, "ScreenshotRoot", config.ScreenshotRoot);
-                config.UseMft = ReadBool(root, "UseMft", config.UseMft);
-                config.MaxClipboardItems = ReadInt(root, "MaxClipboardItems", config.MaxClipboardItems);
-                config.ContentIndexEnabled = ReadBool(root, "ContentIndexEnabled", config.ContentIndexEnabled);
-                config.ContentIndexMaxFiles = ReadInt(root, "ContentIndexMaxFiles", config.ContentIndexMaxFiles);
-                config.ContentMaxFileKb = ReadInt(root, "ContentMaxFileKb", config.ContentMaxFileKb);
-                config.GifFps = ReadInt(root, "GifFps", config.GifFps);
-                config.GifMaxSeconds = ReadInt(root, "GifMaxSeconds", config.GifMaxSeconds);
-                config.TransferPort = ReadInt(root, "TransferPort", config.TransferPort);
-                config.TransferFolder = ReadString(root, "TransferFolder", config.TransferFolder);
-                config.DownloadFolder = ReadString(root, "DownloadFolder", config.DownloadFolder);
-                config.DownloadClipboardCapture = ReadBool(root, "DownloadClipboardCapture", config.DownloadClipboardCapture);
-                config.DownloadAutoStart = ReadBool(root, "DownloadAutoStart", config.DownloadAutoStart);
-                config.RemotePort = ReadInt(root, "RemotePort", config.RemotePort);
-                config.RemotePsk = ReadString(root, "RemotePsk", config.RemotePsk);
-                config.RemoteRequireApproval = ReadBool(root, "RemoteRequireApproval", config.RemoteRequireApproval);
-                config.LauncherTheme = ReadString(root, "LauncherTheme", config.LauncherTheme);
-                config.StartWithWindows = ReadBool(root, "StartWithWindows", config.StartWithWindows);
-                config.StartMinimized = ReadBool(root, "StartMinimized", config.StartMinimized);
-                config.MinimizeToTray = ReadBool(root, "MinimizeToTray", config.MinimizeToTray);
-                config.CloseToTray = ReadBool(root, "CloseToTray", config.CloseToTray);
-                config.ShowTrayIcon = ReadBool(root, "ShowTrayIcon", config.ShowTrayIcon);
-                config.IndexAllDrives = ReadBool(root, "IndexAllDrives", config.IndexAllDrives);
-                config.AutoIndexOnStartup = ReadBool(root, "AutoIndexOnStartup", config.AutoIndexOnStartup);
-                config.AutoIndexHours = ReadInt(root, "AutoIndexHours", config.AutoIndexHours);
-                config.LastIndexTime = ReadDate(root, "LastIndexTime", config.LastIndexTime);
-
-                var gestureRoot = root.Element("Gestures");
-                if (gestureRoot != null)
-                {
-                    config.Gestures.Clear();
-                    foreach (var element in gestureRoot.Elements("Gesture"))
-                    {
-                        config.Gestures.Add(new GestureConfig
-                        {
-                            Pattern = ((string)element.Attribute("Pattern") ?? string.Empty).Trim().ToUpperInvariant(),
-                            Action = ((string)element.Attribute("Action") ?? string.Empty).Trim(),
-                            Argument = (string)element.Attribute("Argument") ?? string.Empty,
-                            Script = element.Value ?? string.Empty
-                        });
-                    }
-                }
-
-                var moduleRoot = root.Element("Modules");
-                if (moduleRoot != null)
-                {
-                    foreach (var element in moduleRoot.Elements("Module"))
-                    {
-                        var name = (string)element.Attribute("Name");
-                        if (string.IsNullOrWhiteSpace(name))
-                        {
-                            continue;
-                        }
-                        var module = config.GetModule(name);
-                        if (module == null)
-                        {
-                            module = new ToolsModuleConfig { Name = name, Enabled = false, Hotkey = string.Empty };
-                            config.Modules.Add(module);
-                        }
-                        module.Enabled = ReadBool(element, "Enabled", module.Enabled, "Enabled");
-                        module.Hotkey = (string)element.Attribute("Hotkey") ?? module.Hotkey ?? string.Empty;
-                    }
-                }
+                return config;
             }
-            catch
+        }
+
+        private static Tools3000Config TryLoadJson(string path)
+        {
+            if (File.Exists(path))
             {
-                // XML 损坏时回落到默认值，避免工具无法打开
-                config = CreateDefault();
+                try
+                {
+                    return LoadJson(path);
+                }
+                catch
+                {
+                }
             }
+            var backup = path + ".bak";
+            if (File.Exists(backup))
+            {
+                try
+                {
+                    return LoadJson(backup);
+                }
+                catch
+                {
+                }
+            }
+            return null;
+        }
+
+        private static Tools3000Config LoadJson(string path)
+        {
+            var root = JObject.Parse(File.ReadAllText(path, Encoding.UTF8));
+            var version = root.Value<int?>("SchemaVersion") ?? 0;
+            Migrate(root, version);
+            var settings = root["Settings"] as JObject ?? root;
+            var serializer = JsonSerializer.Create(SerializerSettings);
+            var config = settings.ToObject<Tools3000Config>(serializer);
+            if (config == null)
+            {
+                throw new InvalidDataException("配置文件为空");
+            }
+            EnsureDefaults(config);
             return config;
+        }
+
+        /// <summary>
+        /// 版本迁移链。新增字段用 SetDefault 补齐，后续版本在此追加分支即可。
+        /// </summary>
+        private static void Migrate(JObject root, int version)
+        {
+            var settings = root["Settings"] as JObject ?? root;
+            if (version < 2)
+            {
+                SetDefault(settings, "RemoteAutoApproveTrusted", true);
+                SetDefault(settings, "RemoteDiscoveryPort", 18767);
+                SetDefault(settings, "RemoteKvmEdgeEnabled", true);
+                SetDefault(settings, "ShellIntegrationEnabled", false);
+                SetDefault(settings, "ShellPreviewVerbEnabled", false);
+            }
+            root["SchemaVersion"] = CurrentSchemaVersion;
+        }
+
+        private static void SetDefault(JObject settings, string name, JToken value)
+        {
+            if (settings[name] == null || settings[name].Type == JTokenType.Null)
+            {
+                settings[name] = value;
+            }
+        }
+
+        private static void EnsureDefaults(Tools3000Config config)
+        {
+            var defaults = CreateDefault();
+            if (config.Modules == null)
+            {
+                config.Modules = new List<ToolsModuleConfig>();
+            }
+            foreach (var module in defaults.Modules)
+            {
+                if (config.GetModule(module.Name) == null)
+                {
+                    config.Modules.Add(module);
+                }
+            }
+            if (config.Gestures == null || config.Gestures.Count == 0)
+            {
+                config.Gestures = defaults.Gestures;
+            }
+            if (string.IsNullOrWhiteSpace(config.RemotePsk))
+            {
+                config.RemotePsk = defaults.RemotePsk;
+            }
+            if (config.RemotePort < 1024 || config.RemotePort > 65535)
+            {
+                config.RemotePort = defaults.RemotePort;
+            }
+            if (config.RemoteDiscoveryPort < 1024 || config.RemoteDiscoveryPort > 65535)
+            {
+                config.RemoteDiscoveryPort = defaults.RemoteDiscoveryPort;
+            }
+            if (config.AutoIndexHours < 1)
+            {
+                config.AutoIndexHours = defaults.AutoIndexHours;
+            }
+            if (string.IsNullOrWhiteSpace(config.LauncherTheme))
+            {
+                config.LauncherTheme = defaults.LauncherTheme;
+            }
         }
 
         public static void Save(Tools3000Config config)
@@ -335,54 +453,139 @@ namespace SmartSqlTools.Tools3000
             }
             lock (SyncRoot)
             {
-                var root = new XElement("Tools3000Config",
-                    new XElement("LocalDbPath", config.LocalDbPath ?? string.Empty),
-                    new XElement("FileIndexRoot", config.FileIndexRoot ?? string.Empty),
-                    new XElement("ScreenshotRoot", config.ScreenshotRoot ?? string.Empty),
-                    new XElement("UseMft", config.UseMft.ToString().ToLowerInvariant()),
-                    new XElement("MaxClipboardItems", config.MaxClipboardItems),
-                    new XElement("ContentIndexEnabled", config.ContentIndexEnabled.ToString().ToLowerInvariant()),
-                    new XElement("ContentIndexMaxFiles", config.ContentIndexMaxFiles),
-                    new XElement("ContentMaxFileKb", config.ContentMaxFileKb),
-                    new XElement("GifFps", config.GifFps),
-                    new XElement("GifMaxSeconds", config.GifMaxSeconds),
-                    new XElement("TransferPort", config.TransferPort),
-                    new XElement("TransferFolder", config.TransferFolder ?? string.Empty),
-                    new XElement("DownloadFolder", config.DownloadFolder ?? string.Empty),
-                    new XElement("DownloadClipboardCapture", config.DownloadClipboardCapture.ToString().ToLowerInvariant()),
-                    new XElement("DownloadAutoStart", config.DownloadAutoStart.ToString().ToLowerInvariant()),
-                    new XElement("RemotePort", config.RemotePort),
-                    new XElement("RemotePsk", config.RemotePsk ?? string.Empty),
-                    new XElement("RemoteRequireApproval", config.RemoteRequireApproval.ToString().ToLowerInvariant()),
-                    new XElement("LauncherTheme", config.LauncherTheme ?? "System"),
-                    new XElement("StartWithWindows", config.StartWithWindows.ToString().ToLowerInvariant()),
-                    new XElement("StartMinimized", config.StartMinimized.ToString().ToLowerInvariant()),
-                    new XElement("MinimizeToTray", config.MinimizeToTray.ToString().ToLowerInvariant()),
-                    new XElement("CloseToTray", config.CloseToTray.ToString().ToLowerInvariant()),
-                    new XElement("ShowTrayIcon", config.ShowTrayIcon.ToString().ToLowerInvariant()),
-                    new XElement("IndexAllDrives", config.IndexAllDrives.ToString().ToLowerInvariant()),
-                    new XElement("AutoIndexOnStartup", config.AutoIndexOnStartup.ToString().ToLowerInvariant()),
-                    new XElement("AutoIndexHours", config.AutoIndexHours),
-                    new XElement("LastIndexTime", config.LastIndexTime == default(DateTime) ? string.Empty : config.LastIndexTime.ToString("o")),
-                    new XElement("Modules",
-                        config.Modules.Select(m => new XElement("Module",
-                            new XAttribute("Name", m.Name ?? string.Empty),
-                            new XAttribute("Enabled", m.Enabled.ToString().ToLowerInvariant()),
-                            new XAttribute("Hotkey", m.Hotkey ?? string.Empty)))),
-                    new XElement("Gestures",
-                        config.Gestures.Select(g => new XElement("Gesture",
-                            new XAttribute("Pattern", g.Pattern ?? string.Empty),
-                            new XAttribute("Action", g.Action ?? string.Empty),
-                            new XAttribute("Argument", g.Argument ?? string.Empty),
-                            g.Script ?? string.Empty))));
-
+                var serializer = JsonSerializer.Create(SerializerSettings);
+                var root = new JObject
+                {
+                    ["SchemaVersion"] = CurrentSchemaVersion,
+                    ["Settings"] = JObject.FromObject(config, serializer)
+                };
                 var dir = Path.GetDirectoryName(ConfigPath);
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 {
                     Directory.CreateDirectory(dir);
                 }
-                new XDocument(new XDeclaration("1.0", "utf-8", null), root).Save(ConfigPath);
+                WriteAtomic(ConfigPath, root.ToString(Formatting.Indented));
             }
+        }
+
+        /// <summary>
+        /// 先写临时文件再替换，并保留 .bak，避免掉电/崩溃写坏设置。
+        /// </summary>
+        private static void WriteAtomic(string path, string content)
+        {
+            var temp = path + ".tmp";
+            File.WriteAllText(temp, content, new UTF8Encoding(false));
+            if (!File.Exists(path))
+            {
+                File.Move(temp, path);
+                return;
+            }
+            var backup = path + ".bak";
+            try
+            {
+                File.Replace(temp, path, backup, true);
+            }
+            catch
+            {
+                try
+                {
+                    File.Copy(path, backup, true);
+                }
+                catch
+                {
+                }
+                try
+                {
+                    File.Delete(path);
+                }
+                catch
+                {
+                }
+                File.Move(temp, path);
+            }
+        }
+
+        private static Tools3000Config LoadXml(string path)
+        {
+            var config = CreateDefault();
+            var doc = XDocument.Load(path);
+            var root = doc.Root;
+            if (root == null)
+            {
+                return config;
+            }
+
+            config.LocalDbPath = ReadString(root, "LocalDbPath", config.LocalDbPath);
+            config.FileIndexRoot = ReadString(root, "FileIndexRoot", config.FileIndexRoot);
+            config.ScreenshotRoot = ReadString(root, "ScreenshotRoot", config.ScreenshotRoot);
+            config.UseMft = ReadBool(root, "UseMft", config.UseMft);
+            config.MaxClipboardItems = ReadInt(root, "MaxClipboardItems", config.MaxClipboardItems);
+            config.ContentIndexEnabled = ReadBool(root, "ContentIndexEnabled", config.ContentIndexEnabled);
+            config.ContentIndexMaxFiles = ReadInt(root, "ContentIndexMaxFiles", config.ContentIndexMaxFiles);
+            config.ContentMaxFileKb = ReadInt(root, "ContentMaxFileKb", config.ContentMaxFileKb);
+            config.GifFps = ReadInt(root, "GifFps", config.GifFps);
+            config.GifMaxSeconds = ReadInt(root, "GifMaxSeconds", config.GifMaxSeconds);
+            config.TransferPort = ReadInt(root, "TransferPort", config.TransferPort);
+            config.TransferFolder = ReadString(root, "TransferFolder", config.TransferFolder);
+            config.DownloadFolder = ReadString(root, "DownloadFolder", config.DownloadFolder);
+            config.DownloadClipboardCapture = ReadBool(root, "DownloadClipboardCapture", config.DownloadClipboardCapture);
+            config.DownloadAutoStart = ReadBool(root, "DownloadAutoStart", config.DownloadAutoStart);
+            config.RemotePort = ReadInt(root, "RemotePort", config.RemotePort);
+            config.RemotePsk = ReadString(root, "RemotePsk", config.RemotePsk);
+            config.RemoteRequireApproval = ReadBool(root, "RemoteRequireApproval", config.RemoteRequireApproval);
+            config.RemoteAutoApproveTrusted = ReadBool(root, "RemoteAutoApproveTrusted", config.RemoteAutoApproveTrusted);
+            config.RemoteDiscoveryPort = ReadInt(root, "RemoteDiscoveryPort", config.RemoteDiscoveryPort);
+            config.RemoteKvmEdgeEnabled = ReadBool(root, "RemoteKvmEdgeEnabled", config.RemoteKvmEdgeEnabled);
+            config.ShellIntegrationEnabled = ReadBool(root, "ShellIntegrationEnabled", config.ShellIntegrationEnabled);
+            config.ShellPreviewVerbEnabled = ReadBool(root, "ShellPreviewVerbEnabled", config.ShellPreviewVerbEnabled);
+            config.LauncherTheme = ReadString(root, "LauncherTheme", config.LauncherTheme);
+            config.StartWithWindows = ReadBool(root, "StartWithWindows", config.StartWithWindows);
+            config.StartMinimized = ReadBool(root, "StartMinimized", config.StartMinimized);
+            config.MinimizeToTray = ReadBool(root, "MinimizeToTray", config.MinimizeToTray);
+            config.CloseToTray = ReadBool(root, "CloseToTray", config.CloseToTray);
+            config.ShowTrayIcon = ReadBool(root, "ShowTrayIcon", config.ShowTrayIcon);
+            config.IndexAllDrives = ReadBool(root, "IndexAllDrives", config.IndexAllDrives);
+            config.AutoIndexOnStartup = ReadBool(root, "AutoIndexOnStartup", config.AutoIndexOnStartup);
+            config.AutoIndexHours = ReadInt(root, "AutoIndexHours", config.AutoIndexHours);
+            config.LastIndexTime = ReadDate(root, "LastIndexTime", config.LastIndexTime);
+
+            var gestureRoot = root.Element("Gestures");
+            if (gestureRoot != null)
+            {
+                config.Gestures.Clear();
+                foreach (var element in gestureRoot.Elements("Gesture"))
+                {
+                    config.Gestures.Add(new GestureConfig
+                    {
+                        Pattern = ((string)element.Attribute("Pattern") ?? string.Empty).Trim().ToUpperInvariant(),
+                        Action = ((string)element.Attribute("Action") ?? string.Empty).Trim(),
+                        Argument = (string)element.Attribute("Argument") ?? string.Empty,
+                        Script = element.Value ?? string.Empty
+                    });
+                }
+            }
+
+            var moduleRoot = root.Element("Modules");
+            if (moduleRoot != null)
+            {
+                foreach (var element in moduleRoot.Elements("Module"))
+                {
+                    var name = (string)element.Attribute("Name");
+                    if (string.IsNullOrWhiteSpace(name))
+                    {
+                        continue;
+                    }
+                    var module = config.GetModule(name);
+                    if (module == null)
+                    {
+                        module = new ToolsModuleConfig { Name = name, Enabled = false, Hotkey = string.Empty };
+                        config.Modules.Add(module);
+                    }
+                    module.Enabled = ReadBool(element, "Enabled", module.Enabled, "Enabled");
+                    module.Hotkey = (string)element.Attribute("Hotkey") ?? module.Hotkey ?? string.Empty;
+                }
+            }
+            return config;
         }
 
         public static Tools3000Config CreateDefault()

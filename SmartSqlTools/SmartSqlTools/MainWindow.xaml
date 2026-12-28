@@ -8,6 +8,7 @@
     xmlns:hc="https://handyorg.github.io/handycontrol"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:svgc="http://sharpvectors.codeplex.com/svgc/"
+    xmlns:sm="clr-namespace:SmartSqlTools.SystemManager.UI"
     xmlns:userControl="clr-namespace:SmartSqlTools.UserControl"
     Title="SmartSqlTools"
     Width="850"
@@ -254,6 +255,15 @@
                             <TextBlock Margin="0,5,0,0" Text="本地助手" />
                         </StackPanel>
                     </ListBoxItem>
+                    <ListBoxItem
+                        x:Name="MenuSystemManager"
+                        IsEnabled="True"
+                        Selected="MenuSystemManager_Selected">
+                        <StackPanel>
+                            <fa:FontAwesome FontSize="16" Icon="Shield" />
+                            <TextBlock Margin="0,5,0,0" Text="系统管家" />
+                        </StackPanel>
+                    </ListBoxItem>
                 </ListBox>
             </Border>
         </DockPanel>
@@ -296,6 +306,14 @@
             Grid.Column="1"
             Visibility="Collapsed">
             <userControl:UcTools3000 x:Name="UcTools3000View" />
+        </DockPanel>
+
+        <!--  系统管家  -->
+        <DockPanel
+            x:Name="DockUcSystemManager"
+            Grid.Column="1"
+            Visibility="Collapsed">
+            <sm:UcSystemManager x:Name="UcSystemManagerView" />
         </DockPanel>
     </Grid>
     <!--  Main区域  -->

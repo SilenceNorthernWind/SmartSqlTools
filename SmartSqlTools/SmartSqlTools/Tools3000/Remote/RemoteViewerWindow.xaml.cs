@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using SmartSqlTools.Helper;
 using Point = System.Windows.Point;
 
@@ -20,8 +22,16 @@ namespace SmartSqlTools.Tools3000.Remote
         private readonly int _port;
         private readonly string _psk;
         private readonly bool _requireApproval;
+        private readonly bool _autoApproveTrusted;
+        private readonly bool _kvmEdgeEnabled;
         private readonly GlobalHotkeyManager _stopHotkey = new GlobalHotkeyManager();
+        private readonly GlobalHotkeyManager _kvmHotkey = new GlobalHotkeyManager();
         private RemoteControlClient _client;
+        private RemoteKvmHook _kvmHook;
+        private DispatcherTimer _watchdog;
+        private bool _kvmActive;
+        private bool _approvalShown;
+        private bool _approvalRemember;
         private int _frameWidth;
         private int _frameHeight;
         private int _hostLeft;
@@ -35,13 +45,16 @@ namespace SmartSqlTools.Tools3000.Remote
         private readonly RemoteAudioPlayer _audioPlayer = new RemoteAudioPlayer();
         private int _lastEdgeSwitch;
 
-        public RemoteViewerWindow(string host, int port, string psk, bool requireApproval = true)
+        public RemoteViewerWindow(string host, int port, string psk, bool requireApproval = true,
+            bool autoApproveTrusted = true, bool kvmEdgeEnabled = true)
         {
             InitializeComponent();
             _host = host;
             _port = port;
             _psk = psk;
             _requireApproval = requireApproval;
+            _autoApproveTrusted = autoApproveTrusted;
+            _kvmEdgeEnabled = kvmEdgeEnabled;
             Loaded += RemoteViewerWindow_Loaded;
             Closing += RemoteViewerWindow_Closing;
             PreviewKeyDown += RemoteViewerWindow_PreviewKeyDown;
@@ -63,15 +76,29 @@ namespace SmartSqlTools.Tools3000.Remote
                 _client.SessionLocked += Client_SessionLocked;
                 _client.AudioReceived += Client_AudioReceived;
                 _client.StatusChanged += Client_StatusChanged;
-                _client.ApprovalHandler = _requireApproval ? (Func<RemoteApprovalInfo, bool>)ShowApprovalDialog : null;
+                _client.ApprovalHandler = _requireApproval
+                    ? (Func<RemoteApprovalInfo, bool>)HandleApproval
+                    : null;
 
                 _stopHotkey.HotkeyPressed += StopHotkey_HotkeyPressed;
                 _stopHotkey.Attach(this);
                 string error;
                 if (!_stopHotkey.TryRegister("RemoteStop", "Ctrl+Alt+Q", out error))
                 {
-                    TextHint.Text += "（全局返回热键注册失败：" + error + "）";
+                    TextHint.Text += "（全局断开热键注册失败：" + error + "）";
                 }
+
+                _kvmHotkey.HotkeyPressed += KvmHotkey_HotkeyPressed;
+                _kvmHotkey.Attach(this);
+                string kvmError;
+                if (!_kvmHotkey.TryRegister("RemoteKvm", "Ctrl+Alt+K", out kvmError))
+                {
+                    TextHint.Text += "（KVM 直控热键注册失败：" + kvmError + "）";
+                }
+
+                _watchdog = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                _watchdog.Tick += Watchdog_Tick;
+                _watchdog.Start();
                 ImgScreen.Focus();
 
                 // TLS 握手与配对可能耗时，放到后台线程，避免卡住窗口。
@@ -82,6 +109,18 @@ namespace SmartSqlTools.Tools3000.Remote
                     try
                     {
                         client.Connect(_host, _port, _psk);
+                        RememberConnectedHost();
+                        Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            if (_closing)
+                            {
+                                return;
+                            }
+                            if (RemoteTrustStore.IsTrusted(client.RemoteFingerprint))
+                            {
+                                TextStatus.Text = "已连接 · 可信设备（" + _host + "），可一键直连";
+                            }
+                        }));
                     }
                     catch (Exception ex)
                     {
@@ -105,6 +144,29 @@ namespace SmartSqlTools.Tools3000.Remote
             }
         }
 
+        /// <summary>
+        /// 审批策略：可信设备直接放行（Oink 式配对后直控），否则弹窗核对验证码。
+        /// </summary>
+        private bool HandleApproval(RemoteApprovalInfo info)
+        {
+            if (info == null)
+            {
+                return false;
+            }
+            if (_autoApproveTrusted && RemoteTrustStore.IsTrusted(info.RemoteFingerprint))
+            {
+                info.Remember = false;
+                return true;
+            }
+            _approvalShown = true;
+            var allowed = ShowApprovalDialog(info);
+            if (allowed)
+            {
+                _approvalRemember = info.Remember;
+            }
+            return allowed;
+        }
+
         private bool ShowApprovalDialog(RemoteApprovalInfo info)
         {
             if (_closing)
@@ -120,6 +182,31 @@ namespace SmartSqlTools.Tools3000.Remote
                 var dialog = new RemoteApprovalWindow(info) { Owner = this };
                 return dialog.ShowDialog() == true;
             }));
+        }
+
+        private void RememberConnectedHost()
+        {
+            try
+            {
+                var client = _client;
+                if (client == null || string.IsNullOrWhiteSpace(client.RemoteFingerprint))
+                {
+                    return;
+                }
+                if (RemoteTrustStore.IsTrusted(client.RemoteFingerprint))
+                {
+                    RemoteTrustStore.Touch(client.RemoteFingerprint, "viewer");
+                    return;
+                }
+                if (_approvalShown && _approvalRemember)
+                {
+                    RemoteTrustStore.Remember(
+                        client.RemoteFingerprint, _host, _host, _port, _psk, "viewer");
+                }
+            }
+            catch
+            {
+            }
         }
 
         private void Client_FrameReceived(object sender, RemoteFrameEventArgs e)
@@ -207,6 +294,20 @@ namespace SmartSqlTools.Tools3000.Remote
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 TextStatus.Text = "已接收文件：" + path;
+                if (ChkReceiveClipboard.IsChecked != true)
+                {
+                    return;
+                }
+                try
+                {
+                    // 收到文件后放入本机剪贴板，Ctrl+V 即可粘贴到资源管理器，行为与本地复制一致。
+                    var list = new StringCollection();
+                    list.Add(path);
+                    Clipboard.SetFileDropList(list);
+                }
+                catch
+                {
+                }
             }));
         }
 
@@ -274,12 +375,42 @@ namespace SmartSqlTools.Tools3000.Remote
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 TextStatus.Text = message;
+                if (_kvmActive &&
+                    (message.StartsWith("连接中断", StringComparison.Ordinal) ||
+                     message.StartsWith("发送失败", StringComparison.Ordinal) ||
+                     message.StartsWith("被控端已停止", StringComparison.Ordinal)))
+                {
+                    StopKvm("连接已断开，已释放本机键鼠");
+                }
             }));
         }
 
         private void StopHotkey_HotkeyPressed(object sender, string module)
         {
-            Dispatcher.BeginInvoke(new Action(Close));
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_kvmActive)
+                {
+                    StopKvm("已通过 Ctrl+Alt+Q 释放本机键鼠，再按一次可断开连接");
+                    Activate();
+                    return;
+                }
+                Close();
+            }));
+        }
+
+        private void KvmHotkey_HotkeyPressed(object sender, string module)
+        {
+            Dispatcher.BeginInvoke(new Action(ToggleKvm));
+        }
+
+        private void Watchdog_Tick(object sender, EventArgs e)
+        {
+            if (_kvmActive && (_client == null || !_client.IsConnected))
+            {
+                StopKvm("连接已断开，已释放本机键鼠");
+                TextStatus.Text = "远程连接已断开";
+            }
         }
 
         private void BtnSendClipboard_Click(object sender, RoutedEventArgs e)
@@ -298,8 +429,7 @@ namespace SmartSqlTools.Tools3000.Remote
                     }
                     if (files.Count > 0)
                     {
-                        _client?.SendFiles(files);
-                        TextStatus.Text = "剪贴板文件已发送：" + files.Count + " 个";
+                        SendPaths(files);
                         return;
                     }
                 }
@@ -335,16 +465,196 @@ namespace SmartSqlTools.Tools3000.Remote
             };
             if (dialog.ShowDialog(this) == true)
             {
+                SendPaths(dialog.FileNames);
+            }
+        }
+
+        private void BtnKvm_Click(object sender, RoutedEventArgs e)
+        {
+            ToggleKvm();
+        }
+
+        private void ToggleKvm()
+        {
+            if (_kvmActive)
+            {
+                StopKvm("已退出 KVM 直控，键鼠回到本机");
+                return;
+            }
+            StartKvm();
+        }
+
+        private void StartKvm()
+        {
+            if (_client == null || !_client.IsConnected)
+            {
+                TextStatus.Text = "尚未连接，无法开启 KVM 直控";
+                return;
+            }
+            if (_frameWidth <= 0 || _frameHeight <= 0 || _hostWidth <= 0 || _hostHeight <= 0)
+            {
+                TextStatus.Text = "正在等待被控端画面，稍后再试";
+                return;
+            }
+            var hook = new RemoteKvmHook(_client)
+            {
+                Mapper = MapKvmPoint,
+                UseEdgeRelease = _kvmEdgeEnabled
+            };
+            hook.ExitRequested += (s, args) =>
+                Dispatcher.BeginInvoke(new Action(() => StopKvm("已通过 Ctrl+Alt+Q 释放本机键鼠")));
+            hook.EdgeReleaseRequested += (s, args) =>
+                Dispatcher.BeginInvoke(new Action(() => StopKvm("鼠标碰到本机屏幕边缘，已释放 KVM 直控")));
+            string error;
+            if (!hook.Start(out error))
+            {
+                hook.Dispose();
+                TextStatus.Text = "KVM 启动失败：" + error;
+                return;
+            }
+            _kvmHook = hook;
+            _kvmActive = true;
+            BtnKvm.Content = "退出直控 (Ctrl+Alt+Q)";
+            TextStatus.Text = "KVM 直控中：键盘、鼠标按键与滚轮已转发到被控端，Ctrl+Alt+Q 释放";
+            Topmost = true;
+            Activate();
+        }
+
+        private void StopKvm(string message)
+        {
+            var hook = _kvmHook;
+            _kvmHook = null;
+            _kvmActive = false;
+            if (hook != null)
+            {
                 try
                 {
-                    _client?.SendFiles(dialog.FileNames);
-                    TextStatus.Text = "已发送 " + dialog.FileNames.Length + " 个文件";
+                    hook.Dispose();
+                }
+                catch
+                {
+                }
+            }
+            BtnKvm.Content = "直控键鼠 (Ctrl+Alt+K)";
+            Topmost = false;
+            if (!string.IsNullOrEmpty(message))
+            {
+                TextStatus.Text = message;
+            }
+        }
+
+        /// <summary>
+        /// 本机物理坐标 → 被控端虚拟桌面坐标。整个本机虚拟桌面等比映射到被控端所有显示器。
+        /// </summary>
+        private bool MapKvmPoint(int screenX, int screenY, out int hostX, out int hostY)
+        {
+            hostX = 0;
+            hostY = 0;
+            if (_hostWidth <= 0 || _hostHeight <= 0)
+            {
+                return false;
+            }
+            var rect = RemoteKvmHook.GetVirtualScreenRect();
+            var width = Math.Max(1, rect.Right - rect.Left);
+            var height = Math.Max(1, rect.Bottom - rect.Top);
+            var rx = (screenX - rect.Left) / (double)Math.Max(1, width - 1);
+            var ry = (screenY - rect.Top) / (double)Math.Max(1, height - 1);
+            rx = Math.Max(0, Math.Min(1, rx));
+            ry = Math.Max(0, Math.Min(1, ry));
+            hostX = _hostLeft + (int)Math.Round(rx * Math.Max(1, _hostWidth - 1));
+            hostY = _hostTop + (int)Math.Round(ry * Math.Max(1, _hostHeight - 1));
+            return true;
+        }
+
+        private void Window_DragOver(object sender, DragEventArgs e)
+        {
+            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop)
+                ? DragDropEffects.Copy
+                : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private void Window_Drop(object sender, DragEventArgs e)
+        {
+            var paths = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (paths == null || paths.Length == 0)
+            {
+                return;
+            }
+            SendPaths(paths);
+            e.Handled = true;
+        }
+
+        private void SendPaths(IEnumerable<string> paths)
+        {
+            var client = _client;
+            if (client == null || !client.IsConnected)
+            {
+                TextStatus.Text = "未连接，无法发送文件";
+                return;
+            }
+            var list = paths == null
+                ? new List<string>()
+                : paths.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+            if (list.Count == 0)
+            {
+                return;
+            }
+
+            TextStatus.Text = "正在整理发送列表...";
+            Task.Run(() =>
+            {
+                try
+                {
+                    client.SendFiles(list, progress =>
+                    {
+                        if (progress == null)
+                        {
+                            return;
+                        }
+                        Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            if (progress.Total <= 0)
+                            {
+                                TextStatus.Text = "正在发送 " + progress.Name;
+                                return;
+                            }
+                            var percent = Math.Min(100, progress.Sent * 100 / progress.Total);
+                            TextStatus.Text = "发送 " + progress.Name + " · " + percent + "% · " +
+                                              FormatSize(progress.Sent) + "/" + FormatSize(progress.Total) +
+                                              " · " + progress.FileIndex + "/" + progress.FileCount;
+                        }));
+                    });
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        TextStatus.Text = "文件发送完成：" + list.Count + " 项";
+                    }));
                 }
                 catch (Exception ex)
                 {
-                    TextStatus.Text = "发送文件失败：" + ex.Message;
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        TextStatus.Text = "发送文件失败：" + ex.Message;
+                    }));
                 }
+            });
+        }
+
+        private static string FormatSize(long bytes)
+        {
+            if (bytes < 1024)
+            {
+                return bytes + " B";
             }
+            if (bytes < 1024 * 1024)
+            {
+                return (bytes / 1024.0).ToString("0.0") + " KB";
+            }
+            if (bytes < 1024L * 1024 * 1024)
+            {
+                return (bytes / 1024.0 / 1024).ToString("0.0") + " MB";
+            }
+            return (bytes / 1024.0 / 1024 / 1024).ToString("0.00") + " GB";
         }
 
         private void ChkAudio_Changed(object sender, RoutedEventArgs e)
@@ -406,6 +716,10 @@ namespace SmartSqlTools.Tools3000.Remote
 
         private void ImgScreen_MouseMove(object sender, MouseEventArgs e)
         {
+            if (_kvmActive)
+            {
+                return;
+            }
             int x;
             int y;
             double frameX;
@@ -515,6 +829,10 @@ namespace SmartSqlTools.Tools3000.Remote
 
         private void ImgScreen_MouseDown(object sender, MouseButtonEventArgs e)
         {
+            if (_kvmActive)
+            {
+                return;
+            }
             ImgScreen.Focus();
             Keyboard.Focus(ImgScreen);
             ImgScreen.CaptureMouse();
@@ -532,6 +850,10 @@ namespace SmartSqlTools.Tools3000.Remote
 
         private void ImgScreen_MouseUp(object sender, MouseButtonEventArgs e)
         {
+            if (_kvmActive)
+            {
+                return;
+            }
             _client?.SendMouseButton(ToButton(e.ChangedButton), false, _lastHostX, _lastHostY);
             ImgScreen.ReleaseMouseCapture();
             e.Handled = true;
@@ -539,6 +861,10 @@ namespace SmartSqlTools.Tools3000.Remote
 
         private void ImgScreen_MouseWheel(object sender, MouseWheelEventArgs e)
         {
+            if (_kvmActive)
+            {
+                return;
+            }
             _client?.SendWheel(e.Delta);
             e.Handled = true;
         }
@@ -558,7 +884,7 @@ namespace SmartSqlTools.Tools3000.Remote
 
         private void RemoteViewerWindow_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.None || e.Key == Key.ImeProcessed)
+            if (_kvmActive || e.Key == Key.None || e.Key == Key.ImeProcessed)
             {
                 return;
             }
@@ -569,7 +895,7 @@ namespace SmartSqlTools.Tools3000.Remote
 
         private void RemoteViewerWindow_PreviewKeyUp(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.None || e.Key == Key.ImeProcessed)
+            if (_kvmActive || e.Key == Key.None || e.Key == Key.ImeProcessed)
             {
                 return;
             }
@@ -585,6 +911,15 @@ namespace SmartSqlTools.Tools3000.Remote
                 return;
             }
             _closing = true;
+            StopKvm(null);
+            if (_watchdog != null)
+            {
+                _watchdog.Stop();
+                _watchdog.Tick -= Watchdog_Tick;
+                _watchdog = null;
+            }
+            _kvmHotkey.HotkeyPressed -= KvmHotkey_HotkeyPressed;
+            _kvmHotkey.Dispose();
             _stopHotkey.HotkeyPressed -= StopHotkey_HotkeyPressed;
             _stopHotkey.Dispose();
             _audioPlayer.Dispose();

@@ -8,6 +8,9 @@
     Background="#FF101418"
     MinHeight="420"
     MinWidth="640"
+    AllowDrop="True"
+    DragOver="Window_DragOver"
+    Drop="Window_Drop"
     ShowInTaskbar="True"
     WindowStartupLocation="CenterScreen">
     <Grid>
@@ -21,7 +24,7 @@
             Grid.Row="0"
             Padding="10,8"
             Background="#FF1C232B">
-            <StackPanel Orientation="Horizontal">
+            <WrapPanel Orientation="Horizontal">
                 <TextBlock
                     x:Name="TextStatus"
                     Margin="0,0,16,0"
@@ -56,11 +59,19 @@
                     Click="BtnSendFile_Click"
                     Content="发送文件" />
                 <Button
+                    x:Name="BtnKvm"
+                    Width="150"
+                    Height="26"
+                    Margin="0,0,8,0"
+                    Click="BtnKvm_Click"
+                    Content="直控键鼠 (Ctrl+Alt+K)"
+                    ToolTip="开启后本机键盘、鼠标按键与滚轮直接转发到被控端；Ctrl+Alt+Q 释放，鼠标碰到本机屏幕左右边缘也可释放。" />
+                <Button
                     Width="70"
                     Height="26"
                     Click="BtnDisconnect_Click"
                     Content="断开" />
-            </StackPanel>
+            </WrapPanel>
         </Border>
 
         <Border Grid.Row="1" Background="Black">
@@ -88,7 +99,7 @@
                     x:Name="TextHint"
                     FontSize="11"
                     Foreground="#9AA5B1"
-                    Text="点击画面后键盘鼠标会转发到被控端；鼠标移到画面左右边缘可切换到被控端的下一块屏幕；Ctrl+Alt+Q 全局断开并回到本机；被控端连按 5 次 Esc 可急停；被控端进入 UAC/锁屏会自动断开回本机。" />
+                    Text="点击画面后键盘鼠标会转发到被控端；鼠标移到画面左右边缘可切换到被控端的下一块屏幕；Ctrl+Alt+K 开启/退出 KVM 直控（直控时 Ctrl+Alt+Q 或鼠标碰到本机屏幕左右边缘释放）；非直控时 Ctrl+Alt+Q 全局断开并回到本机；文件可拖入窗口直接发送；被控端连按 5 次 Esc 可急停；被控端进入 UAC/锁屏会自动断开回本机。" />
             </StackPanel>
         </Border>
     </Grid>

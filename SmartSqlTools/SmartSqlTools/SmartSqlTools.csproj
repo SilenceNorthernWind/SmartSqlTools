@@ -165,6 +165,8 @@
     <Reference Include="System" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Configuration" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.ServiceProcess" />
     <Reference Include="System.Data" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
@@ -363,6 +365,18 @@
     <Compile Include="Tools3000\MftEnumerator.cs" />
     <Compile Include="Tools3000\NativeMethods.cs" />
     <Compile Include="Tools3000\Tools3000Config.cs" />
+    <Compile Include="Tools3000\ThemeWatcher.cs" />
+    <Compile Include="Tools3000\ShellIntegrationService.cs" />
+    <Compile Include="Tools3000\Cleanup\CleanupModels.cs" />
+    <Compile Include="Tools3000\Cleanup\CleanupPathGuard.cs" />
+    <Compile Include="Tools3000\Cleanup\CleanupCatalog.cs" />
+    <Compile Include="Tools3000\Cleanup\CleanupScanner.cs" />
+    <Compile Include="Tools3000\Cleanup\CleanupNative.cs" />
+    <Compile Include="Tools3000\Cleanup\CleanupEngine.cs" />
+    <Compile Include="Tools3000\Cleanup\DiskAnalyzer.cs" />
+    <Compile Include="Tools3000\Cleanup\DuplicateFinder.cs" />
+    <Compile Include="Tools3000\Cleanup\SpaceHogInspector.cs" />
+    <Compile Include="Tools3000\Cleanup\CleanupSettingsService.cs" />
     <Compile Include="Tools3000\ToolsFileIndexer.cs" />
     <Compile Include="Tools3000\ToolsContentIndexer.cs" />
     <Compile Include="Tools3000\MouseGestureMonitor.cs" />
@@ -371,6 +385,24 @@
     <Compile Include="Tools3000\StartupManager.cs" />
     <Compile Include="Tools3000\TrayIconService.cs" />
     <Compile Include="Tools3000\ToolsIndexService.cs" />
+    <Compile Include="SystemManager\SystemSignature.cs" />
+    <Compile Include="SystemManager\SystemManagerModels.cs" />
+    <Compile Include="SystemManager\SystemManagerCore.cs" />
+    <Compile Include="SystemManager\SystemHealthService.cs" />
+    <Compile Include="SystemManager\SystemInventoryService.cs" />
+    <Compile Include="SystemManager\SystemAppService.cs" />
+    <Compile Include="SystemManager\SystemToolService.cs" />
+    <Compile Include="SystemManager\SystemCleanupService.cs" />
+    <Compile Include="SystemManager\SystemNetworkService.cs" />
+    <Compile Include="SystemManager\SystemReportService.cs" />
+    <Compile Include="SystemManager\UI\UcSystemManager.xaml.cs">
+      <DependentUpon>UcSystemManager.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="SystemManager\UI\UcSystemManager.Inventory.cs" />
+    <Compile Include="SystemManager\UI\UcSystemManager.Cleanup.cs" />
+    <Compile Include="SystemManager\UI\UcSystemManager.Network.cs" />
+    <Compile Include="SystemManager\UI\UcSystemManager.Tuning.cs" />
+    <Compile Include="SystemManager\UI\UcSystemManager.Repair.cs" />
     <Compile Include="Tools3000\Search\Pinyin.cs" />
     <Compile Include="Tools3000\Search\QueryParser.cs" />
     <Compile Include="Tools3000\Search\LauncherSearchEngine.cs" />
@@ -422,6 +454,9 @@
     <Compile Include="Tools3000\Remote\RemoteHostServer.cs" />
     <Compile Include="Tools3000\Remote\RemoteControlClient.cs" />
     <Compile Include="Tools3000\Remote\RemoteTransfer.cs" />
+    <Compile Include="Tools3000\Remote\RemoteTrustStore.cs" />
+    <Compile Include="Tools3000\Remote\RemoteKvmHook.cs" />
+    <Compile Include="Tools3000\Remote\RemoteDiscoveryService.cs" />
     <Compile Include="Tools3000\Remote\RemoteAudio.cs" />
     <Compile Include="Tools3000\Remote\RemoteApprovalWindow.xaml.cs">
       <DependentUpon>RemoteApprovalWindow.xaml</DependentUpon>
@@ -434,6 +469,9 @@
     </Compile>
     <Compile Include="UserControl\Tools\UcTools3000.xaml.cs">
       <DependentUpon>UcTools3000.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="UserControl\Tools\UcDiskCleanup.xaml.cs">
+      <DependentUpon>UcDiskCleanup.xaml</DependentUpon>
     </Compile>
     <Compile Include="UserControl\Tools\UcCsvTool.xaml.cs">
       <DependentUpon>UcCsvTool.xaml</DependentUpon>
@@ -784,6 +822,10 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="UserControl\Tools\UcDiskCleanup.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Tools3000\LauncherWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -935,6 +977,10 @@
     <Page Include="Views\Category\SetGroup.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="SystemManager\UI\UcSystemManager.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\SettingWindow.xaml">
       <SubType>Designer</SubType>

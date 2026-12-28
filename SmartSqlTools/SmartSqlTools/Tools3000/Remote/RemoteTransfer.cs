@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Windows.Media.Imaging;
 
 namespace SmartSqlTools.Tools3000.Remote
@@ -42,24 +44,27 @@ namespace SmartSqlTools.Tools3000.Remote
                 lock (_sync)
                 {
                     Close(id);
-                    var safeName = Sanitize(Path.GetFileName(name));
-                    if (string.IsNullOrWhiteSpace(safeName))
+                    try
                     {
-                        safeName = "接收文件";
+                        var relative = SanitizeRelative(name);
+                        var path = Path.Combine(_folder, relative);
+                        var folder = Path.GetDirectoryName(path);
+                        if (!string.IsNullOrEmpty(folder))
+                        {
+                            Directory.CreateDirectory(folder);
+                        }
+                        path = MakeUniquePath(path);
+                        _files[id] = new IncomingFile
+                        {
+                            Path = path,
+                            Length = length,
+                            Stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read)
+                        };
                     }
-                    var path = Path.Combine(_folder, safeName);
-                    var index = 1;
-                    while (File.Exists(path))
+                    catch
                     {
-                        path = Path.Combine(_folder,
-                            Path.GetFileNameWithoutExtension(safeName) + "(" + index++ + ")" + Path.GetExtension(safeName));
+                        _files.Remove(id);
                     }
-                    _files[id] = new IncomingFile
-                    {
-                        Path = path,
-                        Length = length,
-                        Stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read)
-                    };
                 }
             }
 
@@ -72,12 +77,19 @@ namespace SmartSqlTools.Tools3000.Remote
                     {
                         return;
                     }
-                    if (file.Stream.Position != offset)
+                    try
                     {
-                        file.Stream.Position = offset;
+                        if (file.Stream.Position != offset)
+                        {
+                            file.Stream.Position = offset;
+                        }
+                        file.Stream.Write(data, 0, data.Length);
+                        file.Written += data.Length;
                     }
-                    file.Stream.Write(data, 0, data.Length);
-                    file.Written += data.Length;
+                    catch
+                    {
+                        Close(id);
+                    }
                 }
             }
 
@@ -89,8 +101,14 @@ namespace SmartSqlTools.Tools3000.Remote
                     IncomingFile file;
                     if (_files.TryGetValue(id, out file))
                     {
-                        file.Stream.Dispose();
-                        path = file.Path;
+                        try
+                        {
+                            file.Stream.Dispose();
+                            path = file.Path;
+                        }
+                        catch
+                        {
+                        }
                         _files.Remove(id);
                     }
                 }
@@ -98,6 +116,62 @@ namespace SmartSqlTools.Tools3000.Remote
                 {
                     FileReceived?.Invoke(this, path);
                 }
+            }
+
+            private static string MakeUniquePath(string path)
+            {
+                if (!File.Exists(path))
+                {
+                    return path;
+                }
+                var folder = Path.GetDirectoryName(path);
+                var name = Path.GetFileNameWithoutExtension(path);
+                var extension = Path.GetExtension(path);
+                for (var i = 1; i < 1000; i++)
+                {
+                    var candidate = Path.Combine(folder, name + "(" + i + ")" + extension);
+                    if (!File.Exists(candidate))
+                    {
+                        return candidate;
+                    }
+                }
+                return path;
+            }
+
+            /// <summary>
+            /// 接收端只允许落在接收目录内，逐段清理文件名，丢弃 .. 与非法字符，最多保留 8 层。
+            /// </summary>
+            private static string SanitizeRelative(string name)
+            {
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    return "接收文件";
+                }
+                var parts = name.Replace('\\', '/').Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+                var safe = new List<string>();
+                foreach (var part in parts)
+                {
+                    if (part == "." || part == ".." ||
+                        part.IndexOf(':') >= 0)
+                    {
+                        continue;
+                    }
+                    var cleaned = Sanitize(part).Trim();
+                    if (cleaned.Length == 0)
+                    {
+                        continue;
+                    }
+                    safe.Add(cleaned);
+                }
+                if (safe.Count == 0)
+                {
+                    return "接收文件";
+                }
+                if (safe.Count > 8)
+                {
+                    safe = safe.GetRange(safe.Count - 8, 8);
+                }
+                return string.Join(Path.DirectorySeparatorChar.ToString(), safe);
             }
 
             private void Close(int id)
@@ -144,9 +218,27 @@ namespace SmartSqlTools.Tools3000.Remote
             }
         }
 
+        public sealed class SendProgress
+        {
+            public string Name { get; set; }
+            public long Sent { get; set; }
+            public long Total { get; set; }
+            public int FileIndex { get; set; }
+            public int FileCount { get; set; }
+        }
+
+        private sealed class TransferItem
+        {
+            public string FullPath;
+            public string RelativeName;
+            public long Length;
+        }
+
+        private static int _transferSeed = Environment.TickCount;
+
         public static byte[] BuildOffer(int id, string name, long length)
         {
-            var nameBytes = Encoding.UTF8.GetBytes(Path.GetFileName(name));
+            var nameBytes = Encoding.UTF8.GetBytes(NormalizeRelativeName(name));
             var payload = new byte[4 + 4 + nameBytes.Length + 8];
             WriteInt(payload, 0, id);
             WriteInt(payload, 4, nameBytes.Length);
@@ -214,35 +306,205 @@ namespace SmartSqlTools.Tools3000.Remote
 
         public static void SendFiles(IEnumerable<string> paths, Action<byte, byte[]> send)
         {
-            var id = new Random().Next(1, int.MaxValue);
-            foreach (var path in paths)
+            SendFiles(paths, send, null);
+        }
+
+        /// <summary>
+        /// 发送文件或整个文件夹（保留相对目录结构），并按 4MiB 粒度回报进度。
+        /// 接收端会逐段清理路径，不能越出接收目录。
+        /// </summary>
+        public static void SendFiles(IEnumerable<string> paths, Action<byte, byte[]> send, Action<SendProgress> progress)
+        {
+            var items = new List<TransferItem>();
+            if (paths != null)
             {
-                if (!File.Exists(path))
+                foreach (var path in paths)
+                {
+                    if (string.IsNullOrWhiteSpace(path))
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        if (File.Exists(path))
+                        {
+                            items.Add(new TransferItem
+                            {
+                                FullPath = path,
+                                RelativeName = Path.GetFileName(path),
+                                Length = new FileInfo(path).Length
+                            });
+                        }
+                        else if (Directory.Exists(path))
+                        {
+                            CollectDirectory(path, items);
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+            if (items.Count == 0)
+            {
+                return;
+            }
+
+            var total = items.Sum(i => i.Length);
+            long sent = 0;
+            var id = Interlocked.Increment(ref _transferSeed) & 0x7FFFFFFF;
+            if (id <= 0)
+            {
+                id = 1;
+            }
+            for (var index = 0; index < items.Count; index++)
+            {
+                var item = items[index];
+                Report(progress, item.RelativeName, sent, total, index + 1, items.Count);
+                send(RemoteProtocol.TypeFileOffer, BuildOffer(id, item.RelativeName, item.Length));
+                long offset = 0;
+                long lastReport = 0;
+                try
+                {
+                    using (var stream = new FileStream(item.FullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                    {
+                        var buffer = new byte[64 * 1024];
+                        while (true)
+                        {
+                            var read = stream.Read(buffer, 0, buffer.Length);
+                            if (read <= 0)
+                            {
+                                break;
+                            }
+                            var chunk = new byte[read];
+                            Buffer.BlockCopy(buffer, 0, chunk, 0, read);
+                            send(RemoteProtocol.TypeFileChunk, BuildChunk(id, offset, chunk));
+                            offset += read;
+                            if (offset - lastReport >= 4 * 1024 * 1024)
+                            {
+                                lastReport = offset;
+                                Report(progress, item.RelativeName, sent + offset, total, index + 1, items.Count);
+                            }
+                        }
+                    }
+                }
+                catch
+                {
+                    // 单个文件读取失败不阻塞后续文件；接收端会保留不完整文件，由用户自行删除。
+                }
+                send(RemoteProtocol.TypeFileDone, BuildId(id));
+                sent += item.Length;
+                id++;
+            }
+            Report(progress, "完成", total, total, items.Count, items.Count);
+        }
+
+        private static void Report(Action<SendProgress> progress, string name, long sent, long total,
+            int fileIndex, int fileCount)
+        {
+            if (progress == null)
+            {
+                return;
+            }
+            try
+            {
+                progress(new SendProgress
+                {
+                    Name = name,
+                    Sent = sent,
+                    Total = total,
+                    FileIndex = fileIndex,
+                    FileCount = fileCount
+                });
+            }
+            catch
+            {
+            }
+        }
+
+        private static void CollectDirectory(string path, List<TransferItem> items)
+        {
+            var root = new DirectoryInfo(path);
+            var prefix = root.Name;
+            if (string.IsNullOrWhiteSpace(prefix))
+            {
+                var full = root.FullName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                prefix = full.Length >= 2 && full[1] == ':'
+                    ? full.Substring(0, 1) + "_drive"
+                    : "文件夹";
+            }
+            var stack = new Stack<KeyValuePair<DirectoryInfo, string>>();
+            stack.Push(new KeyValuePair<DirectoryInfo, string>(root, prefix));
+            while (stack.Count > 0 && items.Count < 20000)
+            {
+                var pair = stack.Pop();
+                FileInfo[] files;
+                try
+                {
+                    files = pair.Key.GetFiles();
+                }
+                catch
                 {
                     continue;
                 }
-                var info = new FileInfo(path);
-                send(RemoteProtocol.TypeFileOffer, BuildOffer(id, info.Name, info.Length));
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                foreach (var file in files)
                 {
-                    var buffer = new byte[64 * 1024];
-                    long offset = 0;
-                    while (true)
+                    try
                     {
-                        var read = stream.Read(buffer, 0, buffer.Length);
-                        if (read <= 0)
+                        if ((file.Attributes & FileAttributes.ReparsePoint) != 0)
                         {
-                            break;
+                            continue;
                         }
-                        var chunk = new byte[read];
-                        Buffer.BlockCopy(buffer, 0, chunk, 0, read);
-                        send(RemoteProtocol.TypeFileChunk, BuildChunk(id, offset, chunk));
-                        offset += read;
+                        items.Add(new TransferItem
+                        {
+                            FullPath = file.FullName,
+                            RelativeName = pair.Value + "/" + file.Name,
+                            Length = file.Length
+                        });
+                    }
+                    catch
+                    {
                     }
                 }
-                send(RemoteProtocol.TypeFileDone, BuildId(id));
-                id++;
+                DirectoryInfo[] children;
+                try
+                {
+                    children = pair.Key.GetDirectories();
+                }
+                catch
+                {
+                    continue;
+                }
+                foreach (var child in children)
+                {
+                    try
+                    {
+                        if ((child.Attributes & FileAttributes.ReparsePoint) != 0)
+                        {
+                            continue;
+                        }
+                        stack.Push(new KeyValuePair<DirectoryInfo, string>(
+                            child, pair.Value + "/" + child.Name));
+                    }
+                    catch
+                    {
+                    }
+                }
             }
+        }
+
+        private static string NormalizeRelativeName(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return "接收文件";
+            }
+            var normalized = name.Replace('\\', '/').TrimStart('/');
+            if (normalized.Length > 1024)
+            {
+                normalized = normalized.Substring(normalized.Length - 1024);
+            }
+            return normalized;
         }
 
         public static byte[] EncodeImage(BitmapSource source)

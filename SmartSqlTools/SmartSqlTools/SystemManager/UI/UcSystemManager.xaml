@@ -1,0 +1,2913 @@
+<base:BaseUserControl
+    x:Class="SmartSqlTools.SystemManager.UI.UcSystemManager"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:base="clr-namespace:SmartSqlTools.UserControl"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:fa="http://schemas.fontawesome.io/icons/"
+    xmlns:hc="https://handyorg.github.io/handycontrol"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    d:DesignHeight="720"
+    d:DesignWidth="1080"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <Style x:Key="SmCard" TargetType="Border">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="14" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style x:Key="SmH2" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#243447" />
+        </Style>
+        <Style x:Key="SmMuted" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="#74818e" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="SmNav" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Foreground" Value="#3d4b58" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border
+                            x:Name="Bd"
+                            Padding="{TemplateBinding Padding}"
+                            Background="Transparent"
+                            CornerRadius="8">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#eef4ff" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#e6f0ff" />
+                                <Setter Property="Foreground" Value="#1f6feb" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SmGrid" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+            <Setter Property="AutoGenerateColumns" Value="False" />
+            <Setter Property="CanUserAddRows" Value="False" />
+            <Setter Property="CanUserDeleteRows" Value="False" />
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="SelectionMode" Value="Extended" />
+            <Setter Property="SelectionUnit" Value="FullRow" />
+            <Setter Property="HeadersVisibility" Value="Column" />
+            <Setter Property="GridLinesVisibility" Value="Horizontal" />
+            <Setter Property="RowHeight" Value="30" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalGridLinesBrush" Value="#eef1f4" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="EnableRowVirtualization" Value="True" />
+        </Style>
+        <Style x:Key="SmGridEditable" TargetType="DataGrid" BasedOn="{StaticResource SmGrid}">
+            <Setter Property="IsReadOnly" Value="False" />
+        </Style>
+        <Style x:Key="SmToolBtn" TargetType="Button">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinWidth" Value="72" />
+            <Setter Property="Margin" Value="0,0,8,6" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="BorderThickness" Value="0.4" />
+        </Style>
+        <Style x:Key="SmBadge" TargetType="Border">
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="Background" Value="#eef4ff" />
+        </Style>
+        <Style x:Key="SmSectionPanel" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="0,8,0,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!--  顶部状态栏  -->
+        <Border
+            Grid.Row="0"
+            Margin="0,0,0,8"
+            Padding="14,10"
+            Background="White"
+            CornerRadius="10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <Border
+                        Width="36"
+                        Height="36"
+                        Background="#e8f1ff"
+                        CornerRadius="9">
+                        <fa:FontAwesome
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            FontSize="17"
+                            Foreground="#1f6feb"
+                            Icon="Shield" />
+                    </Border>
+                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock
+                            FontSize="16"
+                            FontWeight="Bold"
+                            Foreground="#22303f"
+                            Text="系统管家" />
+                        <TextBlock
+                            x:Name="TextHeaderSub"
+                            Style="{StaticResource SmMuted}"
+                            Text="体检、清理、启动项、服务、签名与系统调优" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal">
+                    <ProgressBar
+                        x:Name="BarSmBusy"
+                        Width="70"
+                        Height="4"
+                        Margin="0,0,10,0"
+                        VerticalAlignment="Center"
+                        IsIndeterminate="True"
+                        Visibility="Collapsed" />
+                    <Button
+                        x:Name="BtnSmCancel"
+                        Margin="0,0,10,0"
+                        Click="BtnSmCancel_Click"
+                        Content="取消任务"
+                        Style="{StaticResource SmToolBtn}"
+                        Visibility="Collapsed" />
+                    <Border
+                        x:Name="BadgeAdmin"
+                        Margin="0,0,10,0"
+                        Style="{StaticResource SmBadge}">
+                        <TextBlock
+                            x:Name="TextAdmin"
+                            FontSize="11"
+                            Foreground="#1f6feb"
+                            Text="检查权限..." />
+                    </Border>
+                    <TextBlock
+                        x:Name="TextSmStatus"
+                        MaxWidth="340"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource SmMuted}"
+                        Text="就绪"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="176" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!--  左侧分类  -->
+            <Border
+                Grid.Column="0"
+                Margin="0,0,8,0"
+                Padding="6"
+                Background="White"
+                CornerRadius="10">
+                <ListBox
+                    x:Name="NavList"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    ItemContainerStyle="{StaticResource SmNav}"
+                    SelectionChanged="NavList_SelectionChanged">
+                    <ListBoxItem Tag="dashboard">
+                        <StackPanel Orientation="Horizontal">
+                            <fa:FontAwesome
+                                Width="18"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Icon="Home" />
+                            <TextBlock VerticalAlignment="Center" Text="系统体检" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="trust">
+                        <StackPanel Orientation="Horizontal">
+                            <fa:FontAwesome
+                                Width="18"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Icon="Lock" />
+                            <TextBlock VerticalAlignment="Center" Text="信任中心" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="startup">
+                        <StackPanel Orientation="Horizontal">
+                            <fa:FontAwesome
+                                Width="18"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Icon="Play" />
+                            <TextBlock VerticalAlignment="Center" Text="启动与服务" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="apps">
+                        <StackPanel Orientation="Horizontal">
+                            <fa:FontAwesome
+                                Width="18"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Icon="ThLarge" />
+                            <TextBlock VerticalAlignment="Center" Text="应用与进程" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="schedule">
+                        <StackPanel Orientation="Horizontal">
+                            <fa:FontAwesome
+                                Width="18"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Icon="Calendar" />
+                            <TextBlock VerticalAlignment="Center" Text="计划与更新" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="cleanup">
+                        <StackPanel Orientation="Horizontal">
+                            <fa:FontAwesome
+                                Width="18"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Icon="Trash" />
+                            <TextBlock VerticalAlignment="Center" Text="清理与隐私" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="network">
+                        <StackPanel Orientation="Horizontal">
+                            <fa:FontAwesome
+                                Width="18"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Icon="Globe" />
+                            <TextBlock VerticalAlignment="Center" Text="网络工具" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="tuning">
+                        <StackPanel Orientation="Horizontal">
+                            <fa:FontAwesome
+                                Width="18"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Icon="Tachometer" />
+                            <TextBlock VerticalAlignment="Center" Text="调优与安全" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="repair">
+                        <StackPanel Orientation="Horizontal">
+                            <fa:FontAwesome
+                                Width="18"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Icon="Wrench" />
+                            <TextBlock VerticalAlignment="Center" Text="修复与报告" />
+                        </StackPanel>
+                    </ListBoxItem>
+                </ListBox>
+            </Border>
+
+            <!--  内容区  -->
+            <Grid Grid.Column="1">
+
+                <!--  系统体检  -->
+                <Grid x:Name="PageDashboard" Visibility="Collapsed">
+                    <ScrollViewer Padding="0,0,6,0" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Border Style="{StaticResource SmCard}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock
+                                            x:Name="TextDashScore"
+                                            VerticalAlignment="Center"
+                                            FontSize="46"
+                                            FontWeight="Bold"
+                                            Foreground="#1f6feb"
+                                            Text="--" />
+                                        <StackPanel Margin="8,8,0,0">
+                                            <TextBlock
+                                                x:Name="TextDashScoreLabel"
+                                                FontSize="15"
+                                                FontWeight="SemiBold"
+                                                Text="尚未体检" />
+                                            <TextBlock
+                                                x:Name="TextDashScanned"
+                                                Margin="0,4,0,0"
+                                                Style="{StaticResource SmMuted}"
+                                                Text="点击“立即体检”开始" />
+                                            <ProgressBar
+                                                x:Name="BarDashScore"
+                                                Width="190"
+                                                Height="6"
+                                                Margin="0,8,0,0"
+                                                Maximum="100"
+                                                Foreground="#1f6feb" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        MaxWidth="420"
+                                        Margin="18,0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="系统体检只使用 Windows 原生接口，不安装内核驱动。分数综合考虑磁盘空间、内存、启动项、Defender、待重启、电池与程序签名。未签名的自建程序不等同于病毒，请结合来源与哈希判断。" />
+                                    <WrapPanel
+                                        Grid.Column="2"
+                                        Width="252"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center">
+                                        <Button
+                                            x:Name="BtnDashScan"
+                                            Width="120"
+                                            Click="BtnDashScan_Click"
+                                            Content="立即体检"
+                                            Style="{StaticResource SmToolBtn}" />
+                                        <Button
+                                            x:Name="BtnDashTune"
+                                            Width="120"
+                                            Click="BtnDashTune_Click"
+                                            Content="一键优化"
+                                            Style="{StaticResource SmToolBtn}" />
+                                        <Button
+                                            x:Name="BtnDashReport"
+                                            Width="120"
+                                            Click="BtnDashReport_Click"
+                                            Content="生成报告"
+                                            Style="{StaticResource SmToolBtn}" />
+                                        <Button
+                                            Width="120"
+                                            Click="BtnDashOpenCleanup_Click"
+                                            Content="打开清理"
+                                            Style="{StaticResource SmToolBtn}" />
+                                        <Button
+                                            Width="120"
+                                            Click="BtnDashOpenStartup_Click"
+                                            Content="启动项"
+                                            Style="{StaticResource SmToolBtn}" />
+                                        <Button
+                                            Width="120"
+                                            Click="BtnDashOpenTrust_Click"
+                                            Content="信任中心"
+                                            Style="{StaticResource SmToolBtn}" />
+                                    </WrapPanel>
+                                </Grid>
+                            </Border>
+
+                            <Border Style="{StaticResource SmCard}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <StackPanel Margin="0,0,12,10">
+                                        <TextBlock Style="{StaticResource SmMuted}" Text="操作系统" />
+                                        <TextBlock x:Name="TextDashOs" Text="—" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel
+                                        Grid.Column="1"
+                                        Margin="0,0,12,10">
+                                        <TextBlock Style="{StaticResource SmMuted}" Text="处理器" />
+                                        <TextBlock x:Name="TextDashCpu" Text="—" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Margin="0,0,0,10">
+                                        <TextBlock Style="{StaticResource SmMuted}" Text="内存" />
+                                        <TextBlock x:Name="TextDashMemory" Text="—" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel
+                                        Grid.Row="1"
+                                        Margin="0,0,12,10">
+                                        <TextBlock Style="{StaticResource SmMuted}" Text="运行时间" />
+                                        <TextBlock x:Name="TextDashUptime" Text="—" />
+                                    </StackPanel>
+                                    <StackPanel
+                                        Grid.Row="1"
+                                        Grid.Column="1"
+                                        Margin="0,0,12,10">
+                                        <TextBlock Style="{StaticResource SmMuted}" Text="启动项" />
+                                        <TextBlock x:Name="TextDashStartup" Text="—" />
+                                    </StackPanel>
+                                    <StackPanel
+                                        Grid.Row="1"
+                                        Grid.Column="2"
+                                        Margin="0,0,0,10">
+                                        <TextBlock Style="{StaticResource SmMuted}" Text="服务 / 进程" />
+                                        <TextBlock x:Name="TextDashServiceProc" Text="—" />
+                                    </StackPanel>
+                                    <StackPanel
+                                        Grid.Row="2"
+                                        Margin="0,0,12,10">
+                                        <TextBlock Style="{StaticResource SmMuted}" Text="Defender" />
+                                        <TextBlock x:Name="TextDashDefender" Text="—" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel
+                                        Grid.Row="2"
+                                        Grid.Column="1"
+                                        Margin="0,0,12,10">
+                                        <TextBlock Style="{StaticResource SmMuted}" Text="程序签名" />
+                                        <TextBlock x:Name="TextDashSignature" Text="—" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel
+                                        Grid.Row="2"
+                                        Grid.Column="2"
+                                        Margin="0,0,0,10">
+                                        <TextBlock Style="{StaticResource SmMuted}" Text="电池" />
+                                        <TextBlock x:Name="TextDashBattery" Text="—" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="3" Margin="0,0,12,0">
+                                        <TextBlock Style="{StaticResource SmMuted}" Text="临时文件 / 回收站" />
+                                        <TextBlock x:Name="TextDashTempRecycle" Text="—" />
+                                    </StackPanel>
+                                    <StackPanel
+                                        Grid.Row="3"
+                                        Grid.Column="1"
+                                        Margin="0,0,12,0">
+                                        <TextBlock Style="{StaticResource SmMuted}" Text="待重启" />
+                                        <TextBlock x:Name="TextDashReboot" Text="—" />
+                                    </StackPanel>
+                                    <StackPanel
+                                        Grid.Row="3"
+                                        Grid.Column="2"
+                                        Margin="0,0,0,0">
+                                        <TextBlock Style="{StaticResource SmMuted}" Text="当前权限" />
+                                        <TextBlock x:Name="TextDashAdmin" Text="—" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.05*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border
+                                    Margin="0,0,8,8"
+                                    Style="{StaticResource SmCard}">
+                                    <StackPanel>
+                                        <TextBlock
+                                            Margin="0,0,0,6"
+                                            Style="{StaticResource SmH2}"
+                                            Text="磁盘" />
+                                        <ItemsControl x:Name="ListDashDisks">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,4">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="52" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="132" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock
+                                                            VerticalAlignment="Center"
+                                                            FontWeight="SemiBold"
+                                                            Text="{Binding Name}" />
+                                                        <ProgressBar
+                                                            Grid.Column="1"
+                                                            Height="8"
+                                                            Margin="8,0"
+                                                            VerticalAlignment="Center"
+                                                            Maximum="100"
+                                                            Value="{Binding UsedPercent}" />
+                                                        <TextBlock
+                                                            Grid.Column="2"
+                                                            HorizontalAlignment="Right"
+                                                            VerticalAlignment="Center"
+                                                            Style="{StaticResource SmMuted}">
+                                                            <Run Text="{Binding FreeText, Mode=OneWay}" />
+                                                            <Run Text=" 可用 / " />
+                                                            <Run Text="{Binding TotalText, Mode=OneWay}" />
+                                                        </TextBlock>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                                <Border
+                                    Grid.Column="1"
+                                    Margin="0,0,0,8"
+                                    Style="{StaticResource SmCard}">
+                                    <StackPanel>
+                                        <TextBlock
+                                            Margin="0,0,0,6"
+                                            Style="{StaticResource SmH2}"
+                                            Text="发现的问题" />
+                                        <TextBlock
+                                            x:Name="TextDashIssuesEmpty"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="暂无问题。" />
+                                        <ItemsControl x:Name="ListDashIssues">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border
+                                                        Margin="0,0,0,6"
+                                                        Padding="10"
+                                                        Background="#fffaf2"
+                                                        CornerRadius="8">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border
+                                                                Padding="7,2"
+                                                                VerticalAlignment="Top"
+                                                                Background="#f59e0b"
+                                                                CornerRadius="7">
+                                                                <TextBlock
+                                                                    FontSize="11"
+                                                                    Foreground="White"
+                                                                    Text="{Binding SeverityText}" />
+                                                            </Border>
+                                                            <StackPanel Grid.Column="1" Margin="8,0">
+                                                                <TextBlock
+                                                                    FontWeight="SemiBold"
+                                                                    Text="{Binding Title}" />
+                                                                <TextBlock Style="{StaticResource SmMuted}" Text="{Binding Detail}" />
+                                                            </StackPanel>
+                                                            <Button
+                                                                Grid.Column="2"
+                                                                VerticalAlignment="Center"
+                                                                Click="DashIssueAction_Click"
+                                                                Content="{Binding ActionText}"
+                                                                Tag="{Binding ActionKey}">
+                                                                <Button.Style>
+                                                                    <Style BasedOn="{StaticResource SmToolBtn}" TargetType="Button">
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding ActionText}" Value="">
+                                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Button.Style>
+                                                            </Button>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <!--  信任中心  -->
+                <Grid x:Name="PageTrust" Visibility="Collapsed">
+                    <ScrollViewer Padding="0,0,6,0" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Border Style="{StaticResource SmCard}">
+                                <StackPanel>
+                                    <Grid>
+                                        <TextBlock Style="{StaticResource SmH2}" Text="本程序完整性" />
+                                        <Button
+                                            HorizontalAlignment="Right"
+                                            Click="BtnTrustRefresh_Click"
+                                            Content="重新检查"
+                                            Style="{StaticResource SmToolBtn}" />
+                                    </Grid>
+                                    <TextBlock
+                                        Margin="0,4,0,8"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="没有购买代码签名证书时，Windows 会显示“未知发布者”。这里的补偿方式是：核对 SHA-256、保存侧车校验文件、生成发布清单，并用发布者/证书指纹/哈希固定更新来源。" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="112" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock
+                                            Grid.Row="0"
+                                            Margin="0,4,0,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="可执行文件" />
+                                        <TextBox
+                                            x:Name="TextTrustExe"
+                                            Grid.Row="0"
+                                            Grid.Column="1"
+                                            Margin="0,2,0,2"
+                                            Padding="0"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            IsReadOnly="True" />
+                                        <TextBlock
+                                            Grid.Row="1"
+                                            Margin="0,4,0,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="版本 / 公司" />
+                                        <TextBlock x:Name="TextTrustVersion" Grid.Row="1" Grid.Column="1" />
+                                        <TextBlock
+                                            Grid.Row="2"
+                                            Margin="0,4,0,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="文件大小" />
+                                        <TextBlock x:Name="TextTrustSize" Grid.Row="2" Grid.Column="1" />
+                                        <TextBlock
+                                            Grid.Row="3"
+                                            Margin="0,4,0,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="SHA-256" />
+                                        <TextBox
+                                            x:Name="TextTrustHash"
+                                            Grid.Row="3"
+                                            Grid.Column="1"
+                                            Margin="0,2,0,2"
+                                            Padding="0"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            FontFamily="Consolas"
+                                            FontSize="12"
+                                            IsReadOnly="True"
+                                            TextWrapping="Wrap" />
+                                        <TextBlock
+                                            Grid.Row="4"
+                                            Margin="0,4,0,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="Windows 签名" />
+                                        <TextBlock
+                                            x:Name="TextTrustSig"
+                                            Grid.Row="4"
+                                            Grid.Column="1"
+                                            FontWeight="SemiBold" />
+                                        <TextBlock
+                                            Grid.Row="5"
+                                            Margin="0,4,0,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="签名者" />
+                                        <TextBlock x:Name="TextTrustPublisher" Grid.Row="5" Grid.Column="1" />
+                                        <TextBlock
+                                            Grid.Row="6"
+                                            Margin="0,4,0,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="颁发者" />
+                                        <TextBlock x:Name="TextTrustIssuer" Grid.Row="6" Grid.Column="1" />
+                                        <TextBlock
+                                            Grid.Row="7"
+                                            Margin="0,4,0,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="证书指纹" />
+                                        <TextBlock x:Name="TextTrustThumb" Grid.Row="7" Grid.Column="1" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" />
+                                        <TextBlock
+                                            Grid.Row="8"
+                                            Margin="0,4,0,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="证书有效期" />
+                                        <TextBlock x:Name="TextTrustExpiry" Grid.Row="8" Grid.Column="1" />
+                                        <TextBlock
+                                            Grid.Row="9"
+                                            Margin="0,4,0,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="发布清单" />
+                                        <TextBlock x:Name="TextTrustManifest" Grid.Row="9" Grid.Column="1" TextWrapping="Wrap" />
+                                        <TextBlock
+                                            Grid.Row="10"
+                                            Margin="0,4,0,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="检查时间 / 权限" />
+                                        <TextBlock x:Name="TextTrustChecked" Grid.Row="10" Grid.Column="1" />
+                                        <TextBlock
+                                            Grid.Row="11"
+                                            Margin="0,4,0,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="说明" />
+                                        <TextBlock
+                                            x:Name="TextTrustDetail"
+                                            Grid.Row="11"
+                                            Grid.Column="1"
+                                            Style="{StaticResource SmMuted}" />
+                                    </Grid>
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <Button
+                                            Click="BtnTrustCopyHash_Click"
+                                            Content="复制哈希"
+                                            Style="{StaticResource SmToolBtn}" />
+                                        <Button
+                                            Click="BtnTrustSidecar_Click"
+                                            Content="写入 .sha256 侧车"
+                                            Style="{StaticResource SmToolBtn}" />
+                                        <Button
+                                            Click="BtnTrustManifestSave_Click"
+                                            Content="生成完整性清单"
+                                            Style="{StaticResource SmToolBtn}" />
+                                        <Button
+                                            Click="BtnTrustManifestVerify_Click"
+                                            Content="校验完整性清单"
+                                            Style="{StaticResource SmToolBtn}" />
+                                        <Button
+                                            Click="BtnTrustOpenData_Click"
+                                            Content="打开数据目录"
+                                            Style="{StaticResource SmToolBtn}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SmCard}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SmH2}" Text="更新与下载校验策略" />
+                                    <TextBlock
+                                        Margin="0,4,0,8"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="下载新版本或插件后，用下面的基准校验文件。任何一项配置后，校验会拒绝签名不符、发布者不符或哈希不符的文件；未签名文件只有在“允许未签名 + 哈希匹配”时才会被接受。" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="112" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock
+                                            Grid.Row="0"
+                                            Margin="0,4,8,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="期望发布者" />
+                                        <TextBox
+                                            x:Name="TextPolicyPublisher"
+                                            Grid.Row="0"
+                                            Grid.Column="1"
+                                            Height="26"
+                                            Margin="0,2,0,4"
+                                            VerticalContentAlignment="Center"
+                                            hc:InfoElement.Placeholder="例如 Microsoft Corporation" />
+                                        <TextBlock
+                                            Grid.Row="1"
+                                            Margin="0,4,8,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="期望证书指纹" />
+                                        <TextBox
+                                            x:Name="TextPolicyThumbprint"
+                                            Grid.Row="1"
+                                            Grid.Column="1"
+                                            Height="26"
+                                            Margin="0,2,0,4"
+                                            VerticalContentAlignment="Center"
+                                            hc:InfoElement.Placeholder="SHA-1 指纹，可留空" />
+                                        <TextBlock
+                                            Grid.Row="2"
+                                            Margin="0,4,8,4"
+                                            Style="{StaticResource SmMuted}"
+                                            Text="期望 SHA-256" />
+                                        <TextBox
+                                            x:Name="TextPolicySha"
+                                            Grid.Row="2"
+                                            Grid.Column="1"
+                                            Height="26"
+                                            Margin="0,2,0,4"
+                                            VerticalContentAlignment="Center"
+                                            hc:InfoElement.Placeholder="64 位十六进制哈希，可留空" />
+                                        <StackPanel
+                                            Grid.Row="3"
+                                            Grid.Column="1"
+                                            Margin="0,4,0,0"
+                                            Orientation="Horizontal">
+                                            <CheckBox
+                                                x:Name="ChkPolicyRequireSig"
+                                                Margin="0,0,18,0"
+                                                VerticalAlignment="Center"
+                                                Content="必须有效签名" />
+                                            <CheckBox
+                                                x:Name="ChkPolicyAllowUnsigned"
+                                                VerticalAlignment="Center"
+                                                Content="允许未签名但哈希匹配" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <WrapPanel Margin="0,10,0,0">
+                                        <Button
+                                            Click="BtnTrustSavePolicy_Click"
+                                            Content="保存策略"
+                                            Style="{StaticResource SmToolBtn}" />
+                                        <Button
+                                            Click="BtnTrustVerifyFile_Click"
+                                            Content="选择文件并按策略校验"
+                                            Style="{StaticResource SmToolBtn}" />
+                                    </WrapPanel>
+                                    <TextBlock
+                                        x:Name="TextTrustPolicyStatus"
+                                        Margin="0,4,0,0"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="尚未保存策略。" />
+                                    <TextBlock
+                                        x:Name="TextTrustVerifyResult"
+                                        Margin="0,4,0,0"
+                                        FontWeight="SemiBold"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SmCard}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SmH2}" Text="自签名与分发说明" />
+                                    <TextBlock
+                                        Margin="0,4,0,8"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="自签名证书只能证明“这个文件由这把私钥签出”，不会让陌生电脑自动信任你。对外分发仍应购买受信任的代码签名证书；内部测试可生成自签名脚本，由你手动以管理员身份运行并决定是否信任证书。" />
+                                    <WrapPanel>
+                                        <Button
+                                            Click="BtnTrustSignScript_Click"
+                                            Content="生成自签名脚本"
+                                            Style="{StaticResource SmToolBtn}" />
+                                    </WrapPanel>
+                                    <TextBlock
+                                        x:Name="TextTrustSignStatus"
+                                        Margin="0,2,0,0"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="脚本只会写入数据目录，不会自动执行，也不会修改证书存储。" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <!--  启动与服务  -->
+                <Grid x:Name="PageStartup" Visibility="Collapsed">
+                    <TabControl
+                        x:Name="TabStartup"
+                        Background="Transparent"
+                        BorderThickness="0">
+                        <TabItem Header="启动项">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnStartupRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnStartupEnable_Click"
+                                        Content="启用"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnStartupDisable_Click"
+                                        Content="禁用"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnStartupOpen_Click"
+                                        Content="打开位置"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBox
+                                        x:Name="TextStartupFilter"
+                                        Width="210"
+                                        Height="26"
+                                        Margin="6,0,0,6"
+                                        VerticalContentAlignment="Center"
+                                        TextChanged="TextStartupFilter_TextChanged"
+                                        hc:InfoElement.Placeholder="筛选名称 / 发布者 / 命令" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridStartups"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="160"
+                                            Binding="{Binding Name}"
+                                            Header="名称" />
+                                        <DataGridTextColumn
+                                            Width="120"
+                                            Binding="{Binding Publisher}"
+                                            Header="发布者" />
+                                        <DataGridTextColumn
+                                            Width="86"
+                                            Binding="{Binding SourceText}"
+                                            Header="来源" />
+                                        <DataGridTextColumn
+                                            Width="60"
+                                            Binding="{Binding StatusText}"
+                                            Header="状态" />
+                                        <DataGridTextColumn
+                                            Width="70"
+                                            Binding="{Binding Signature}"
+                                            Header="签名" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding Command}"
+                                            Header="命令 / 路径" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextStartupStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="尚未加载。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="服务">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnServiceRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnServiceStart_Click"
+                                        Content="启动"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnServiceStop_Click"
+                                        Content="停止"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnServiceAuto_Click"
+                                        Content="自动"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnServiceManual_Click"
+                                        Content="手动"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnServiceDisable_Click"
+                                        Content="禁用"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <CheckBox
+                                        x:Name="ChkServiceThirdParty"
+                                        Margin="0,0,12,6"
+                                        VerticalAlignment="Center"
+                                        Checked="ChkServiceThirdParty_Changed"
+                                        Content="仅第三方"
+                                        Unchecked="ChkServiceThirdParty_Changed" />
+                                    <TextBox
+                                        x:Name="TextServiceFilter"
+                                        Width="210"
+                                        Height="26"
+                                        Margin="0,0,0,6"
+                                        VerticalContentAlignment="Center"
+                                        TextChanged="TextServiceFilter_TextChanged"
+                                        hc:InfoElement.Placeholder="筛选服务名 / 显示名" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridServices"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="190"
+                                            Binding="{Binding DisplayName}"
+                                            Header="显示名" />
+                                        <DataGridTextColumn
+                                            Width="120"
+                                            Binding="{Binding Name}"
+                                            Header="服务名" />
+                                        <DataGridTextColumn
+                                            Width="70"
+                                            Binding="{Binding Status}"
+                                            Header="状态" />
+                                        <DataGridTextColumn
+                                            Width="110"
+                                            Binding="{Binding StartTypeText}"
+                                            Header="启动类型" />
+                                        <DataGridTextColumn
+                                            Width="70"
+                                            Binding="{Binding Signature}"
+                                            Header="签名" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding Description}"
+                                            Header="描述" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextServiceStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="尚未加载。" />
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+
+                <!--  应用与进程  -->
+                <Grid x:Name="PageApps" Visibility="Collapsed">
+                    <TabControl
+                        x:Name="TabApps"
+                        Background="Transparent"
+                        BorderThickness="0">
+                        <TabItem Header="进程">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnProcessRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnProcessEnd_Click"
+                                        Content="结束进程"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnProcessOpen_Click"
+                                        Content="打开位置"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <CheckBox
+                                        x:Name="ChkProcessSignature"
+                                        Margin="0,0,12,6"
+                                        VerticalAlignment="Center"
+                                        Checked="ChkProcessSignature_Changed"
+                                        Content="检查签名（较慢）"
+                                        Unchecked="ChkProcessSignature_Changed" />
+                                    <TextBox
+                                        x:Name="TextProcessFilter"
+                                        Width="210"
+                                        Height="26"
+                                        Margin="0,0,0,6"
+                                        VerticalContentAlignment="Center"
+                                        TextChanged="TextProcessFilter_TextChanged"
+                                        hc:InfoElement.Placeholder="筛选进程名 / 公司 / 路径" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridProcesses"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="150"
+                                            Binding="{Binding Name}"
+                                            Header="进程" />
+                                        <DataGridTextColumn
+                                            Width="58"
+                                            Binding="{Binding Id}"
+                                            Header="PID" />
+                                        <DataGridTextColumn
+                                            Width="80"
+                                            Binding="{Binding MemoryText}"
+                                            Header="内存" />
+                                        <DataGridTextColumn
+                                            Width="130"
+                                            Binding="{Binding Company}"
+                                            Header="公司" />
+                                        <DataGridTextColumn
+                                            Width="90"
+                                            Binding="{Binding Signature}"
+                                            Header="签名" />
+                                        <DataGridTextColumn
+                                            Width="135"
+                                            Binding="{Binding StartTimeText}"
+                                            Header="启动时间" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding Path}"
+                                            Header="路径" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextProcessStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="尚未加载。受保护的 tac / qoder / XLSmart / 天禧进程不会被结束。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="已安装软件">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnAppRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnAppUninstall_Click"
+                                        Content="卸载"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnAppQuietUninstall_Click"
+                                        Content="静默卸载"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBox
+                                        x:Name="TextAppFilter"
+                                        Width="220"
+                                        Height="26"
+                                        Margin="0,0,0,6"
+                                        VerticalContentAlignment="Center"
+                                        TextChanged="TextAppFilter_TextChanged"
+                                        hc:InfoElement.Placeholder="筛选软件名 / 发布者" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridApps"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="200"
+                                            Binding="{Binding Name}"
+                                            Header="软件" />
+                                        <DataGridTextColumn
+                                            Width="150"
+                                            Binding="{Binding Publisher}"
+                                            Header="发布者" />
+                                        <DataGridTextColumn
+                                            Width="80"
+                                            Binding="{Binding Version}"
+                                            Header="版本" />
+                                        <DataGridTextColumn
+                                            Width="90"
+                                            Binding="{Binding InstallDate}"
+                                            Header="安装日期" />
+                                        <DataGridTextColumn
+                                            Width="80"
+                                            Binding="{Binding SizeText}"
+                                            Header="大小" />
+                                        <DataGridTextColumn
+                                            Width="80"
+                                            Binding="{Binding Signature}"
+                                            Header="签名" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding Source}"
+                                            Header="来源" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextAppStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="尚未加载。系统组件与受保护软件不会被卸载。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="商店应用">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnStoreRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnStoreRemove_Click"
+                                        Content="移除"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBox
+                                        x:Name="TextStoreFilter"
+                                        Width="220"
+                                        Height="26"
+                                        Margin="0,0,0,6"
+                                        VerticalContentAlignment="Center"
+                                        TextChanged="TextStoreFilter_TextChanged"
+                                        hc:InfoElement.Placeholder="筛选包名 / 发布者" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridStoreApps"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="200"
+                                            Binding="{Binding Name}"
+                                            Header="名称" />
+                                        <DataGridTextColumn
+                                            Width="180"
+                                            Binding="{Binding Publisher}"
+                                            Header="发布者" />
+                                        <DataGridTextColumn
+                                            Width="100"
+                                            Binding="{Binding Version}"
+                                            Header="版本" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding PackageFullName}"
+                                            Header="包全名" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextStoreStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="尚未加载。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="驱动">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnDriverRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBox
+                                        x:Name="TextDriverFilter"
+                                        Width="220"
+                                        Height="26"
+                                        Margin="0,0,0,6"
+                                        VerticalContentAlignment="Center"
+                                        TextChanged="TextDriverFilter_TextChanged"
+                                        hc:InfoElement.Placeholder="筛选设备 / 厂商 / INF" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridDrivers"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="190"
+                                            Binding="{Binding DeviceName}"
+                                            Header="设备" />
+                                        <DataGridTextColumn
+                                            Width="130"
+                                            Binding="{Binding Manufacturer}"
+                                            Header="厂商" />
+                                        <DataGridTextColumn
+                                            Width="120"
+                                            Binding="{Binding DriverVersion}"
+                                            Header="驱动版本" />
+                                        <DataGridTextColumn
+                                            Width="90"
+                                            Binding="{Binding DriverDate}"
+                                            Header="日期" />
+                                        <DataGridTextColumn
+                                            Width="120"
+                                            Binding="{Binding InfName}"
+                                            Header="INF" />
+                                        <DataGridTextColumn
+                                            Width="70"
+                                            Binding="{Binding IsSigned}"
+                                            Header="签名" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding Signer}"
+                                            Header="签名者" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextDriverStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="尚未加载。" />
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+
+                <!--  计划与更新  -->
+                <Grid x:Name="PageSchedule" Visibility="Collapsed">
+                    <TabControl
+                        x:Name="TabSchedule"
+                        Background="Transparent"
+                        BorderThickness="0">
+                        <TabItem Header="计划任务">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnTaskRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnTaskEnable_Click"
+                                        Content="启用"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnTaskDisable_Click"
+                                        Content="禁用"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnTaskRunInfo_Click"
+                                        Content="运行信息"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBox
+                                        x:Name="TextTaskFilter"
+                                        Width="220"
+                                        Height="26"
+                                        Margin="0,0,0,6"
+                                        VerticalContentAlignment="Center"
+                                        TextChanged="TextTaskFilter_TextChanged"
+                                        hc:InfoElement.Placeholder="筛选任务名 / 路径" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridTasks"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="200"
+                                            Binding="{Binding Name}"
+                                            Header="任务" />
+                                        <DataGridTextColumn
+                                            Width="180"
+                                            Binding="{Binding TaskPath}"
+                                            Header="路径" />
+                                        <DataGridTextColumn
+                                            Width="80"
+                                            Binding="{Binding State}"
+                                            Header="状态" />
+                                        <DataGridTextColumn
+                                            Width="120"
+                                            Binding="{Binding Author}"
+                                            Header="作者" />
+                                        <DataGridTextColumn
+                                            Width="135"
+                                            Binding="{Binding LastRun}"
+                                            Header="上次运行" />
+                                        <DataGridTextColumn
+                                            Width="135"
+                                            Binding="{Binding NextRun}"
+                                            Header="下次运行" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding Description}"
+                                            Header="描述" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextTaskStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="尚未加载。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="还原点">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnRestoreRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnRestoreCreate_Click"
+                                        Content="创建还原点"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnRestoreApply_Click"
+                                        Content="还原到选中点"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBox
+                                        x:Name="TextRestoreDesc"
+                                        Width="200"
+                                        Height="26"
+                                        Margin="0,0,0,6"
+                                        VerticalContentAlignment="Center"
+                                        Text="SmartSqlTools 手动还原点"
+                                        hc:InfoElement.Placeholder="还原点描述" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridRestorePoints"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="70"
+                                            Binding="{Binding SequenceNumber}"
+                                            Header="序号" />
+                                        <DataGridTextColumn
+                                            Width="150"
+                                            Binding="{Binding TimeText}"
+                                            Header="时间" />
+                                        <DataGridTextColumn
+                                            Width="160"
+                                            Binding="{Binding Description}"
+                                            Header="描述" />
+                                        <DataGridTextColumn
+                                            Width="100"
+                                            Binding="{Binding Type}"
+                                            Header="类型" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding EventType}"
+                                            Header="事件" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextRestoreStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="还原会重启电脑，请先保存工作。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="Windows 更新">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="2*" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnUpdateSearch_Click"
+                                        Content="检查更新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnUpdateInstall_Click"
+                                        Content="安装勾选项"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnHotfixRefresh_Click"
+                                        Content="刷新补丁列表"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="勾选要安装的更新；安装可能需要较长时间。" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridUpdates"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGridEditable}">
+                                    <DataGrid.Columns>
+                                        <DataGridCheckBoxColumn
+                                            Width="40"
+                                            Binding="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                            Header="" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding Title}"
+                                            Header="更新"
+                                            IsReadOnly="True" />
+                                        <DataGridTextColumn
+                                            Width="90"
+                                            Binding="{Binding Kb}"
+                                            Header="KB"
+                                            IsReadOnly="True" />
+                                        <DataGridTextColumn
+                                            Width="80"
+                                            Binding="{Binding SizeText}"
+                                            Header="大小"
+                                            IsReadOnly="True" />
+                                        <DataGridTextColumn
+                                            Width="70"
+                                            Binding="{Binding Downloaded}"
+                                            Header="已下载"
+                                            IsReadOnly="True" />
+                                        <DataGridTextColumn
+                                            Width="80"
+                                            Binding="{Binding Severity}"
+                                            Header="严重性"
+                                            IsReadOnly="True" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextUpdateStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="尚未检查更新。" />
+                                <TextBlock
+                                    Grid.Row="3"
+                                    Margin="0,6,0,4"
+                                    FontWeight="SemiBold"
+                                    Text="已安装补丁" />
+                                <DataGrid
+                                    x:Name="GridHotfixes"
+                                    Grid.Row="4"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="100"
+                                            Binding="{Binding HotFixID}"
+                                            Header="补丁" />
+                                        <DataGridTextColumn
+                                            Width="110"
+                                            Binding="{Binding Description}"
+                                            Header="说明" />
+                                        <DataGridTextColumn
+                                            Width="110"
+                                            Binding="{Binding InstalledOn}"
+                                            Header="安装日期" />
+                                        <DataGridTextColumn
+                                            Width="120"
+                                            Binding="{Binding InstalledBy}"
+                                            Header="安装者" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+
+                <!--  清理与隐私  -->
+                <Grid x:Name="PageCleanup" Visibility="Collapsed">
+                    <TabControl
+                        x:Name="TabCleanup"
+                        Background="Transparent"
+                        BorderThickness="0">
+                        <TabItem Header="磁盘清理">
+                            <ContentControl x:Name="HostDiskCleanup" Margin="0,8,0,0" />
+                        </TabItem>
+                        <TabItem Header="隐私保护">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnPrivacyRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnPrivacyApply_Click"
+                                        Content="应用更改"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnPrivacyRestore_Click"
+                                        Content="撤销本工具的保护"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="勾选表示开启保护。工具会记录改动前的值，撤销时尽量恢复。" />
+                                </WrapPanel>
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl x:Name="ListPrivacy">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border
+                                                    Width="330"
+                                                    Margin="0,0,8,8"
+                                                    Padding="10"
+                                                    Background="#f8fafc"
+                                                    CornerRadius="8">
+                                                    <StackPanel>
+                                                        <CheckBox
+                                                            Content="{Binding Name}"
+                                                            FontWeight="SemiBold"
+                                                            IsChecked="{Binding IsEnabled, Mode=TwoWay}" />
+                                                        <TextBlock
+                                                            Margin="20,4,0,0"
+                                                            Style="{StaticResource SmMuted}"
+                                                            Text="{Binding Description}" />
+                                                        <TextBlock
+                                                            Margin="20,2,0,0"
+                                                            Style="{StaticResource SmMuted}"
+                                                            Text="{Binding StateText}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                                <TextBlock
+                                    x:Name="TextPrivacyStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="尚未加载。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="浏览器">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnBrowserScan_Click"
+                                        Content="扫描"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnBrowserClean_Click"
+                                        Content="清理勾选项"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBlock
+                                        Margin="0,0,6,6"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="清理方式" />
+                                    <ComboBox
+                                        x:Name="CboBrowserMode"
+                                        Width="110"
+                                        Height="26"
+                                        Margin="0,0,10,6"
+                                        SelectedIndex="0">
+                                        <ComboBoxItem Content="移到回收站" Tag="Recycle" />
+                                        <ComboBoxItem Content="永久删除" Tag="Permanent" />
+                                        <ComboBoxItem Content="仅模拟" Tag="Simulate" />
+                                    </ComboBox>
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="Cookie / 登录状态属于敏感项，默认不勾选。" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridBrowser"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGridEditable}">
+                                    <DataGrid.Columns>
+                                        <DataGridCheckBoxColumn
+                                            Width="40"
+                                            Binding="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                            Header="" />
+                                        <DataGridTextColumn
+                                            Width="100"
+                                            Binding="{Binding Browser}"
+                                            Header="浏览器"
+                                            IsReadOnly="True" />
+                                        <DataGridTextColumn
+                                            Width="100"
+                                            Binding="{Binding Profile}"
+                                            Header="配置"
+                                            IsReadOnly="True" />
+                                        <DataGridTextColumn
+                                            Width="90"
+                                            Binding="{Binding Category}"
+                                            Header="类别"
+                                            IsReadOnly="True" />
+                                        <DataGridTextColumn
+                                            Width="180"
+                                            Binding="{Binding Description}"
+                                            Header="说明"
+                                            IsReadOnly="True" />
+                                        <DataGridTextColumn
+                                            Width="80"
+                                            Binding="{Binding SizeText}"
+                                            Header="大小"
+                                            IsReadOnly="True" />
+                                        <DataGridTextColumn
+                                            Width="60"
+                                            Binding="{Binding Sensitive}"
+                                            Header="敏感"
+                                            IsReadOnly="True" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextBrowserStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="尚未扫描。清理前请关闭浏览器。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="快捷方式">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnShortcutScan_Click"
+                                        Content="扫描失效快捷方式"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnShortcutRecycle_Click"
+                                        Content="移到回收站"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnShortcutPermanent_Click"
+                                        Content="永久删除"
+                                        Style="{StaticResource SmToolBtn}" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridShortcuts"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="240"
+                                            Binding="{Binding Path}"
+                                            Header="快捷方式" />
+                                        <DataGridTextColumn
+                                            Width="240"
+                                            Binding="{Binding Target}"
+                                            Header="目标" />
+                                        <DataGridTextColumn
+                                            Width="160"
+                                            Binding="{Binding Reason}"
+                                            Header="原因" />
+                                        <DataGridTextColumn
+                                            Width="80"
+                                            Binding="{Binding Size}"
+                                            Header="大小" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextShortcutStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="仅扫描桌面、开始菜单和任务栏固定项。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="文件粉碎">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnShredAddFiles_Click"
+                                        Content="添加文件"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnShredAddFolder_Click"
+                                        Content="添加文件夹"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnShredClear_Click"
+                                        Content="清空列表"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBlock
+                                        Margin="0,0,6,6"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="覆写次数" />
+                                    <ComboBox
+                                        x:Name="CboShredPasses"
+                                        Width="60"
+                                        Height="26"
+                                        Margin="0,0,10,6"
+                                        SelectedIndex="1">
+                                        <ComboBoxItem Content="1" Tag="1" />
+                                        <ComboBoxItem Content="2" Tag="2" />
+                                        <ComboBoxItem Content="3" Tag="3" />
+                                    </ComboBox>
+                                    <Button
+                                        Click="BtnShredRun_Click"
+                                        Content="开始粉碎"
+                                        Style="{StaticResource SmToolBtn}" />
+                                </WrapPanel>
+                                <ListBox
+                                    x:Name="ListShredPaths"
+                                    Grid.Row="1"
+                                    Padding="4"
+                                    Background="#f8fafc"
+                                    BorderThickness="0" />
+                                <TextBlock
+                                    x:Name="TextShredStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="粉碎不可恢复。SSD 的磨损均衡无法保证物理覆写，敏感数据仍建议全盘加密。" />
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+
+                <!--  网络工具  -->
+                <Grid x:Name="PageNetwork" Visibility="Collapsed">
+                    <TabControl
+                        x:Name="TabNetwork"
+                        Background="Transparent"
+                        BorderThickness="0">
+                        <TabItem Header="连通性">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <TextBlock
+                                        Margin="0,0,6,6"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="主机" />
+                                    <TextBox
+                                        x:Name="TextNetHost"
+                                        Width="220"
+                                        Height="26"
+                                        Margin="0,0,8,6"
+                                        VerticalContentAlignment="Center"
+                                        Text="223.5.5.5" />
+                                    <Button
+                                        Click="BtnPing_Click"
+                                        Content="Ping"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnTrace_Click"
+                                        Content="路由跟踪"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnDns_Click"
+                                        Content="DNS 查询"
+                                        Style="{StaticResource SmToolBtn}" />
+                                </WrapPanel>
+                                <TextBox
+                                    x:Name="TextNetOutput"
+                                    Grid.Row="1"
+                                    Padding="10"
+                                    AcceptsReturn="True"
+                                    Background="#f8fafc"
+                                    BorderThickness="0"
+                                    FontFamily="Consolas"
+                                    FontSize="12"
+                                    IsReadOnly="True"
+                                    TextWrapping="Wrap"
+                                    VerticalScrollBarVisibility="Auto" />
+                                <TextBlock
+                                    x:Name="TextNetStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="就绪。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="Hosts">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnHostsRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnHostsToggle_Click"
+                                        Content="启用 / 禁用"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnHostsDelete_Click"
+                                        Content="删除选中"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnHostsOpen_Click"
+                                        Content="用记事本打开"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBox
+                                        x:Name="TextHostFilter"
+                                        Width="180"
+                                        Height="26"
+                                        Margin="0,0,0,6"
+                                        VerticalContentAlignment="Center"
+                                        TextChanged="TextHostFilter_TextChanged"
+                                        hc:InfoElement.Placeholder="筛选地址 / 主机" />
+                                </WrapPanel>
+                                <WrapPanel Grid.Row="1" Margin="0,0,0,6">
+                                    <TextBox
+                                        x:Name="TextHostAddress"
+                                        Width="130"
+                                        Height="26"
+                                        Margin="0,0,8,6"
+                                        VerticalContentAlignment="Center"
+                                        hc:InfoElement.Placeholder="IP 地址" />
+                                    <TextBox
+                                        x:Name="TextHostName"
+                                        Width="180"
+                                        Height="26"
+                                        Margin="0,0,8,6"
+                                        VerticalContentAlignment="Center"
+                                        hc:InfoElement.Placeholder="主机名" />
+                                    <Button
+                                        Click="BtnHostsAdd_Click"
+                                        Content="添加"
+                                        Style="{StaticResource SmToolBtn}" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridHosts"
+                                    Grid.Row="2"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="60"
+                                            Binding="{Binding LineNumber}"
+                                            Header="行" />
+                                        <DataGridTextColumn
+                                            Width="140"
+                                            Binding="{Binding Address}"
+                                            Header="地址" />
+                                        <DataGridTextColumn
+                                            Width="220"
+                                            Binding="{Binding HostName}"
+                                            Header="主机名" />
+                                        <DataGridTextColumn
+                                            Width="80"
+                                            Binding="{Binding Enabled}"
+                                            Header="状态" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding Comment}"
+                                            Header="注释" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextHostsStatus"
+                                    Grid.Row="3"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="修改 hosts 前会自动备份，并刷新 DNS 缓存。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="测速">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnSpeedTest_Click"
+                                        Content="开始测速"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="使用 Cloudflare 测速节点，约 10 MB 下行 / 3 MB 上行。" />
+                                </WrapPanel>
+                                <Grid Grid.Row="1" Margin="0,8,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border
+                                        Margin="0,0,8,0"
+                                        Padding="12"
+                                        Background="#f8fafc"
+                                        CornerRadius="8">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource SmMuted}" Text="下行" />
+                                            <TextBlock
+                                                x:Name="TextSpeedDown"
+                                                FontSize="24"
+                                                FontWeight="Bold"
+                                                Text="--" />
+                                            <TextBlock Style="{StaticResource SmMuted}" Text="Mbps" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border
+                                        Grid.Column="1"
+                                        Margin="0,0,8,0"
+                                        Padding="12"
+                                        Background="#f8fafc"
+                                        CornerRadius="8">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource SmMuted}" Text="上行" />
+                                            <TextBlock
+                                                x:Name="TextSpeedUp"
+                                                FontSize="24"
+                                                FontWeight="Bold"
+                                                Text="--" />
+                                            <TextBlock Style="{StaticResource SmMuted}" Text="Mbps" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border
+                                        Grid.Column="2"
+                                        Padding="12"
+                                        Background="#f8fafc"
+                                        CornerRadius="8">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource SmMuted}" Text="延迟" />
+                                            <TextBlock
+                                                x:Name="TextSpeedLatency"
+                                                FontSize="24"
+                                                FontWeight="Bold"
+                                                Text="--" />
+                                            <TextBlock Style="{StaticResource SmMuted}" Text="ms" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                                <TextBlock
+                                    x:Name="TextSpeedStatus"
+                                    Grid.Row="2"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="尚未测速。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="适配器与修复">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnAdapterRefresh_Click"
+                                        Content="刷新适配器"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnFlushDns_Click"
+                                        Content="刷新 DNS"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnResetWinsock_Click"
+                                        Content="重置 Winsock"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnResetTcp_Click"
+                                        Content="重置 TCP/IP"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnNetworkSettings_Click"
+                                        Content="打开网络设置"
+                                        Style="{StaticResource SmToolBtn}" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridAdapters"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="150"
+                                            Binding="{Binding Name}"
+                                            Header="名称" />
+                                        <DataGridTextColumn
+                                            Width="90"
+                                            Binding="{Binding Type}"
+                                            Header="类型" />
+                                        <DataGridTextColumn
+                                            Width="90"
+                                            Binding="{Binding Status}"
+                                            Header="状态" />
+                                        <DataGridTextColumn
+                                            Width="80"
+                                            Binding="{Binding SpeedText}"
+                                            Header="速率" />
+                                        <DataGridTextColumn
+                                            Width="150"
+                                            Binding="{Binding Addresses}"
+                                            Header="地址" />
+                                        <DataGridTextColumn
+                                            Width="120"
+                                            Binding="{Binding Gateway}"
+                                            Header="网关" />
+                                        <DataGridTextColumn
+                                            Width="130"
+                                            Binding="{Binding Dns}"
+                                            Header="DNS" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding Description}"
+                                            Header="描述" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextAdapterStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="重置 Winsock / TCP/IP 需要管理员权限，并可能需要重启。" />
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+
+                <!--  调优与安全  -->
+                <Grid x:Name="PageTuning" Visibility="Collapsed">
+                    <TabControl
+                        x:Name="TabTuning"
+                        Background="Transparent"
+                        BorderThickness="0">
+                        <TabItem Header="性能与电源">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border
+                                        Margin="0,0,8,8"
+                                        Padding="12"
+                                        Background="#f8fafc"
+                                        CornerRadius="8">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource SmMuted}" Text="待机内存" />
+                                            <TextBlock
+                                                x:Name="TextPerfStandby"
+                                                FontSize="20"
+                                                FontWeight="Bold"
+                                                Text="--" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border
+                                        Grid.Column="1"
+                                        Margin="0,0,8,8"
+                                        Padding="12"
+                                        Background="#f8fafc"
+                                        CornerRadius="8">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource SmMuted}" Text="系统计时器" />
+                                            <TextBlock
+                                                x:Name="TextPerfTimer"
+                                                FontSize="20"
+                                                FontWeight="Bold"
+                                                Text="--" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border
+                                        Grid.Column="2"
+                                        Padding="12"
+                                        Background="#f8fafc"
+                                        CornerRadius="8">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource SmMuted}" Text="当前电源计划" />
+                                            <TextBlock
+                                                x:Name="TextPerfPlan"
+                                                FontSize="16"
+                                                FontWeight="Bold"
+                                                Text="--"
+                                                TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                                <WrapPanel Grid.Row="1">
+                                    <Button
+                                        Click="BtnPerfRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnPurgeStandby_Click"
+                                        Content="清理待机内存"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <ComboBox
+                                        x:Name="CboPowerPlan"
+                                        Width="220"
+                                        Height="26"
+                                        Margin="0,0,8,6"
+                                        DisplayMemberPath="Name"
+                                        SelectedValuePath="Guid" />
+                                    <Button
+                                        Click="BtnPowerApply_Click"
+                                        Content="应用电源计划"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnBootEvents_Click"
+                                        Content="读取启动事件"
+                                        Style="{StaticResource SmToolBtn}" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridBootEvents"
+                                    Grid.Row="2"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="150"
+                                            Binding="{Binding TimeText}"
+                                            Header="时间" />
+                                        <DataGridTextColumn
+                                            Width="100"
+                                            Binding="{Binding BootMs}"
+                                            Header="启动耗时(ms)" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding Detail}"
+                                            Header="详情" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextPerfStatus"
+                                    Grid.Row="3"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="尚未加载。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="游戏与主题">
+                            <ScrollViewer Padding="0,8,6,0" VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <Border Style="{StaticResource SmCard}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource SmH2}" Text="游戏与响应" />
+                                            <TextBlock
+                                                Margin="0,4,0,8"
+                                                Style="{StaticResource SmMuted}"
+                                                Text="修改前请确认你知道影响：关闭 Game DVR 会失去后台录制；调整网络节流可能影响某些在线游戏。部分项需要重启。" />
+                                            <ItemsControl x:Name="ListGamingTweaks">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border
+                                                            Margin="0,0,0,6"
+                                                            Padding="10"
+                                                            Background="#f8fafc"
+                                                            CornerRadius="8">
+                                                            <StackPanel>
+                                                                <CheckBox
+                                                                    Content="{Binding Name}"
+                                                                    FontWeight="SemiBold"
+                                                                    IsChecked="{Binding Enabled, Mode=TwoWay}" />
+                                                                <TextBlock
+                                                                    Margin="20,3,0,0"
+                                                                    Style="{StaticResource SmMuted}"
+                                                                    Text="{Binding Description}" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <WrapPanel Margin="0,6,0,0">
+                                                <Button
+                                                    Click="BtnGamingRefresh_Click"
+                                                    Content="刷新"
+                                                    Style="{StaticResource SmToolBtn}" />
+                                                <Button
+                                                    Click="BtnGamingApply_Click"
+                                                    Content="应用更改"
+                                                    Style="{StaticResource SmToolBtn}" />
+                                            </WrapPanel>
+                                            <TextBlock
+                                                x:Name="TextGamingStatus"
+                                                Margin="0,4,0,0"
+                                                Style="{StaticResource SmMuted}"
+                                                Text="尚未加载。" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource SmCard}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource SmH2}" Text="深色模式" />
+                                            <StackPanel
+                                                Margin="0,8,0,0"
+                                                Orientation="Horizontal">
+                                                <CheckBox
+                                                    x:Name="ChkDarkMode"
+                                                    Margin="0,0,20,0"
+                                                    VerticalAlignment="Center"
+                                                    Content="启用深色模式" />
+                                                <CheckBox
+                                                    x:Name="ChkAutoDark"
+                                                    VerticalAlignment="Center"
+                                                    Content="按时间段自动切换" />
+                                            </StackPanel>
+                                            <WrapPanel Margin="0,8,0,0">
+                                                <TextBlock
+                                                    Margin="0,0,6,6"
+                                                    VerticalAlignment="Center"
+                                                    Style="{StaticResource SmMuted}"
+                                                    Text="开始" />
+                                                <TextBox
+                                                    x:Name="TextDarkStart"
+                                                    Width="70"
+                                                    Height="26"
+                                                    Margin="0,0,12,6"
+                                                    VerticalContentAlignment="Center"
+                                                    Text="19:00" />
+                                                <TextBlock
+                                                    Margin="0,0,6,6"
+                                                    VerticalAlignment="Center"
+                                                    Style="{StaticResource SmMuted}"
+                                                    Text="结束" />
+                                                <TextBox
+                                                    x:Name="TextDarkEnd"
+                                                    Width="70"
+                                                    Height="26"
+                                                    Margin="0,0,12,6"
+                                                    VerticalContentAlignment="Center"
+                                                    Text="07:00" />
+                                                <Button
+                                                    Click="BtnThemeApply_Click"
+                                                    Content="应用主题"
+                                                    Style="{StaticResource SmToolBtn}" />
+                                            </WrapPanel>
+                                            <TextBlock
+                                                x:Name="TextThemeStatus"
+                                                Margin="0,4,0,0"
+                                                Style="{StaticResource SmMuted}"
+                                                Text="自动切换只在本页打开时评估一次；应用启动时可再次评估。" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                        <TabItem Header="右键菜单">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnContextRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnContextEnable_Click"
+                                        Content="启用"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnContextDisable_Click"
+                                        Content="禁用"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBox
+                                        x:Name="TextContextFilter"
+                                        Width="210"
+                                        Height="26"
+                                        Margin="0,0,0,6"
+                                        VerticalContentAlignment="Center"
+                                        TextChanged="TextContextFilter_TextChanged"
+                                        hc:InfoElement.Placeholder="筛选菜单名 / 命令" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridContextMenu"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="110"
+                                            Binding="{Binding Scope}"
+                                            Header="位置" />
+                                        <DataGridTextColumn
+                                            Width="170"
+                                            Binding="{Binding Name}"
+                                            Header="名称" />
+                                        <DataGridTextColumn
+                                            Width="80"
+                                            Binding="{Binding TypeText}"
+                                            Header="类型" />
+                                        <DataGridTextColumn
+                                            Width="70"
+                                            Binding="{Binding StatusText}"
+                                            Header="状态" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding Command}"
+                                            Header="命令 / CLSID" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextContextStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="修改 HKLM 项需要管理员权限。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="应用拦截">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnBlockRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBox
+                                        x:Name="TextBlockExe"
+                                        Width="180"
+                                        Height="26"
+                                        Margin="0,0,8,6"
+                                        VerticalContentAlignment="Center"
+                                        hc:InfoElement.Placeholder="进程名，例如 game.exe" />
+                                    <Button
+                                        Click="BtnBlockAdd_Click"
+                                        Content="拦截"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnBlockRemove_Click"
+                                        Content="解除拦截"
+                                        Style="{StaticResource SmToolBtn}" />
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridBlockedApps"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="200"
+                                            Binding="{Binding ExeName}"
+                                            Header="进程名" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding Debugger}"
+                                            Header="IFEO Debugger" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextBlockStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="使用 IFEO 拦截；不会覆盖其他工具设置的 Debugger，也不会拦截系统关键进程。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="Defender">
+                            <ScrollViewer Padding="0,8,6,0" VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <Border Style="{StaticResource SmCard}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <TextBlock Style="{StaticResource SmH2}" Text="Microsoft Defender" />
+                                                <Button
+                                                    HorizontalAlignment="Right"
+                                                    Click="BtnDefRefresh_Click"
+                                                    Content="刷新"
+                                                    Style="{StaticResource SmToolBtn}" />
+                                            </Grid>
+                                            <Grid Margin="0,8,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <StackPanel Margin="0,0,12,8">
+                                                    <TextBlock Style="{StaticResource SmMuted}" Text="服务状态" />
+                                                    <TextBlock x:Name="TextDefStatus" Text="—" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Margin="0,0,0,8">
+                                                    <TextBlock Style="{StaticResource SmMuted}" Text="实时保护" />
+                                                    <TextBlock x:Name="TextDefRealtime" Text="—" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Row="1" Margin="0,0,12,8">
+                                                    <TextBlock Style="{StaticResource SmMuted}" Text="防篡改" />
+                                                    <TextBlock x:Name="TextDefTamper" Text="—" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,0,8">
+                                                    <TextBlock Style="{StaticResource SmMuted}" Text="签名" />
+                                                    <TextBlock x:Name="TextDefSignature" Text="—" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Row="2" Grid.ColumnSpan="2">
+                                                    <TextBlock Style="{StaticResource SmMuted}" Text="最近扫描" />
+                                                    <TextBlock x:Name="TextDefLastScan" Text="—" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </Grid>
+                                            <WrapPanel Margin="0,8,0,0">
+                                                <Button
+                                                    Click="BtnDefQuickScan_Click"
+                                                    Content="快速扫描"
+                                                    Style="{StaticResource SmToolBtn}" />
+                                                <Button
+                                                    Click="BtnDefUpdate_Click"
+                                                    Content="更新签名"
+                                                    Style="{StaticResource SmToolBtn}" />
+                                                <Button
+                                                    Click="BtnDefEnableRealtime_Click"
+                                                    Content="开启实时保护"
+                                                    Style="{StaticResource SmToolBtn}" />
+                                                <Button
+                                                    Click="BtnDefOpen_Click"
+                                                    Content="打开安全中心"
+                                                    Style="{StaticResource SmToolBtn}" />
+                                            </WrapPanel>
+                                            <TextBox
+                                                x:Name="TextDefOutput"
+                                                Height="180"
+                                                Margin="0,8,0,0"
+                                                Padding="8"
+                                                AcceptsReturn="True"
+                                                Background="#f8fafc"
+                                                BorderThickness="0"
+                                                FontFamily="Consolas"
+                                                FontSize="12"
+                                                IsReadOnly="True"
+                                                TextWrapping="Wrap"
+                                                VerticalScrollBarVisibility="Auto" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+
+                <!--  修复与报告  -->
+                <Grid x:Name="PageRepair" Visibility="Collapsed">
+                    <TabControl
+                        x:Name="TabRepair"
+                        Background="Transparent"
+                        BorderThickness="0">
+                        <TabItem Header="修复与诊断">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnSfc_Click"
+                                        Content="SFC 校验"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnDismCheck_Click"
+                                        Content="DISM CheckHealth"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnDismScan_Click"
+                                        Content="DISM ScanHealth"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnOpenFeatures_Click"
+                                        Content="Windows 功能"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnEmptyRecycle_Click"
+                                        Content="清空回收站"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <ComboBox
+                                        x:Name="CboSettingsPage"
+                                        Width="150"
+                                        Height="26"
+                                        Margin="0,0,8,6"
+                                        SelectedIndex="0">
+                                        <ComboBoxItem Content="Windows 更新" Tag="windowsupdate" />
+                                        <ComboBoxItem Content="Defender" Tag="windowsdefender" />
+                                        <ComboBoxItem Content="应用与功能" Tag="appsfeatures" />
+                                        <ComboBoxItem Content="隐私" Tag="privacy" />
+                                        <ComboBoxItem Content="网络状态" Tag="network-status" />
+                                        <ComboBoxItem Content="系统信息" Tag="about" />
+                                    </ComboBox>
+                                    <Button
+                                        Click="BtnOpenSettings_Click"
+                                        Content="打开设置页"
+                                        Style="{StaticResource SmToolBtn}" />
+                                </WrapPanel>
+                                <TextBox
+                                    x:Name="TextRepairOutput"
+                                    Grid.Row="1"
+                                    Padding="10"
+                                    AcceptsReturn="True"
+                                    Background="#f8fafc"
+                                    BorderThickness="0"
+                                    FontFamily="Consolas"
+                                    FontSize="12"
+                                    IsReadOnly="True"
+                                    Text="尚未运行修复命令。SFC / DISM 需要管理员权限，并会运行较长时间；执行结果会显示在这里。"
+                                    TextWrapping="Wrap"
+                                    VerticalContentAlignment="Top"
+                                    VerticalScrollBarVisibility="Auto" />
+                                <TextBlock
+                                    x:Name="TextRepairStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="SFC / DISM 可能需要管理员权限，并会运行较长时间。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="事件日志">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnEventRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBlock
+                                        Margin="0,0,6,6"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="条数" />
+                                    <ComboBox
+                                        x:Name="CboEventCount"
+                                        Width="80"
+                                        Height="26"
+                                        Margin="0,0,0,6"
+                                        SelectedIndex="1">
+                                        <ComboBoxItem Content="100" Tag="100" />
+                                        <ComboBoxItem Content="200" Tag="200" />
+                                        <ComboBoxItem Content="500" Tag="500" />
+                                    </ComboBox>
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridEvents"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGrid}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="110"
+                                            Binding="{Binding TimeText}"
+                                            Header="时间" />
+                                        <DataGridTextColumn
+                                            Width="70"
+                                            Binding="{Binding Level}"
+                                            Header="级别" />
+                                        <DataGridTextColumn
+                                            Width="140"
+                                            Binding="{Binding Provider}"
+                                            Header="来源" />
+                                        <DataGridTextColumn
+                                            Width="60"
+                                            Binding="{Binding Id}"
+                                            Header="ID" />
+                                        <DataGridTextColumn
+                                            Width="90"
+                                            Binding="{Binding LogName}"
+                                            Header="日志" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding Message}"
+                                            Header="消息" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock
+                                    x:Name="TextEventStatus"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource SmMuted}"
+                                    Text="只读取系统日志，不会清除日志。" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="环境变量">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel>
+                                    <Button
+                                        Click="BtnEnvRefresh_Click"
+                                        Content="刷新"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBlock
+                                        Margin="0,0,6,6"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="范围" />
+                                    <ComboBox
+                                        x:Name="CboEnvScope"
+                                        Width="100"
+                                        Height="26"
+                                        Margin="0,0,0,6"
+                                        SelectedIndex="0"
+                                        SelectionChanged="CboEnvScope_SelectionChanged">
+                                        <ComboBoxItem Content="当前用户" Tag="User" />
+                                        <ComboBoxItem Content="系统" Tag="Machine" />
+                                    </ComboBox>
+                                </WrapPanel>
+                                <DataGrid
+                                    x:Name="GridEnv"
+                                    Grid.Row="1"
+                                    Style="{StaticResource SmGrid}"
+                                    SelectionChanged="GridEnv_SelectionChanged">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn
+                                            Width="220"
+                                            Binding="{Binding Name}"
+                                            Header="名称" />
+                                        <DataGridTextColumn
+                                            Width="*"
+                                            Binding="{Binding Value}"
+                                            Header="值" />
+                                        <DataGridTextColumn
+                                            Width="90"
+                                            Binding="{Binding Kind}"
+                                            Header="类型" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBox
+                                    x:Name="TextEnvValue"
+                                    Grid.Row="2"
+                                    Height="56"
+                                    Margin="0,6,0,0"
+                                    Padding="8"
+                                    AcceptsReturn="True"
+                                    TextWrapping="Wrap"
+                                    VerticalScrollBarVisibility="Auto"
+                                    hc:InfoElement.Placeholder="选中变量后在这里编辑值" />
+                                <StackPanel Grid.Row="3" Orientation="Horizontal">
+                                    <Button
+                                        Click="BtnEnvSave_Click"
+                                        Content="保存"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <Button
+                                        Click="BtnEnvDelete_Click"
+                                        Content="删除选中"
+                                        Style="{StaticResource SmToolBtn}" />
+                                    <TextBlock
+                                        x:Name="TextEnvStatus"
+                                        Margin="0,0,0,6"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource SmMuted}"
+                                        Text="系统变量通常需要管理员权限；关键变量不允许清空或删除。" />
+                                </StackPanel>
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="报告与设置">
+                            <ScrollViewer Padding="0,8,6,0" VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <Border Style="{StaticResource SmCard}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <TextBlock Style="{StaticResource SmH2}" Text="系统报告" />
+                                                <Button
+                                                    HorizontalAlignment="Right"
+                                                    Click="BtnReportRefresh_Click"
+                                                    Content="刷新预览"
+                                                    Style="{StaticResource SmToolBtn}" />
+                                            </Grid>
+                                            <TextBox
+                                                x:Name="TextReportPreview"
+                                                Height="220"
+                                                Margin="0,8,0,0"
+                                                Padding="8"
+                                                AcceptsReturn="True"
+                                                Background="#f8fafc"
+                                                BorderThickness="0"
+                                                FontFamily="Consolas"
+                                                FontSize="12"
+                                                IsReadOnly="True"
+                                                TextWrapping="Wrap"
+                                                VerticalContentAlignment="Top"
+                                                VerticalScrollBarVisibility="Auto" />
+                                            <WrapPanel Margin="0,8,0,0">
+                                                <Button
+                                                    Click="BtnReportSaveHtml_Click"
+                                                    Content="保存 HTML"
+                                                    Style="{StaticResource SmToolBtn}" />
+                                                <Button
+                                                    Click="BtnReportSaveText_Click"
+                                                    Content="保存文本"
+                                                    Style="{StaticResource SmToolBtn}" />
+                                                <Button
+                                                    Click="BtnReportOpenFolder_Click"
+                                                    Content="打开报告目录"
+                                                    Style="{StaticResource SmToolBtn}" />
+                                            </WrapPanel>
+                                            <TextBlock
+                                                x:Name="TextReportStatus"
+                                                Margin="0,4,0,0"
+                                                Style="{StaticResource SmMuted}"
+                                                Text="报告不包含隐私文件内容，只包含系统统计与配置摘要。" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource SmCard}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource SmH2}" Text="系统管家设置" />
+                                            <StackPanel Margin="0,8,0,0">
+                                                <CheckBox
+                                                    x:Name="ChkSetDashboard"
+                                                    Margin="0,0,0,6"
+                                                    Content="启用仪表盘体检" />
+                                                <CheckBox
+                                                    x:Name="ChkSetUnsigned"
+                                                    Margin="0,0,0,6"
+                                                    Content="显示未签名程序提示" />
+                                                <CheckBox
+                                                    x:Name="ChkSetBrowserTune"
+                                                    Margin="0,0,0,6"
+                                                    Content="一键优化时清理浏览器缓存" />
+                                                <CheckBox
+                                                    x:Name="ChkSetRecycleTune"
+                                                    Margin="0,0,0,6"
+                                                    Content="一键优化时清空回收站" />
+                                                <CheckBox
+                                                    x:Name="ChkSetAutoDark"
+                                                    Margin="0,0,0,6"
+                                                    Content="按时间段自动切换深色模式" />
+                                                <WrapPanel Margin="0,2,0,0">
+                                                    <TextBlock
+                                                        Margin="0,0,6,6"
+                                                        VerticalAlignment="Center"
+                                                        Style="{StaticResource SmMuted}"
+                                                        Text="开始" />
+                                                    <TextBox
+                                                        x:Name="TextSetDarkStart"
+                                                        Width="70"
+                                                        Height="26"
+                                                        Margin="0,0,12,6"
+                                                        VerticalContentAlignment="Center"
+                                                        Text="19:00" />
+                                                    <TextBlock
+                                                        Margin="0,0,6,6"
+                                                        VerticalAlignment="Center"
+                                                        Style="{StaticResource SmMuted}"
+                                                        Text="结束" />
+                                                    <TextBox
+                                                        x:Name="TextSetDarkEnd"
+                                                        Width="70"
+                                                        Height="26"
+                                                        Margin="0,0,12,6"
+                                                        VerticalContentAlignment="Center"
+                                                        Text="07:00" />
+                                                    <Button
+                                                        Click="BtnSettingsSave_Click"
+                                                        Content="保存设置"
+                                                        Style="{StaticResource SmToolBtn}" />
+                                                </WrapPanel>
+                                            </StackPanel>
+                                            <TextBlock
+                                                x:Name="TextSettingsStatus"
+                                                Margin="0,4,0,0"
+                                                Style="{StaticResource SmMuted}"
+                                                Text="设置保存在 %APPDATA%\SmartSQL\SystemManager。" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource SmCard}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource SmH2}" Text="能力边界与安全说明" />
+                                            <TextBlock
+                                                Margin="0,6,0,0"
+                                                Style="{StaticResource SmMuted}"
+                                                Text="本模块参考 SystemManager（MIT）移植。为保证无需签名内核驱动即可运行，硬件传感器改用 WMI / 性能计数器，因此温度、风扇、GPU 功耗等等价性会低于 LibreHardwareMonitor 方案；音量混音器、显示配置、摄像头/麦克风独立页与完整游戏配置未做逐项复刻。" />
+                                            <TextBlock
+                                                Margin="0,6,0,0"
+                                                Style="{StaticResource SmMuted}"
+                                                Text="所有结束进程动作都会经过保护名单，不会结束 tac / qoder / XLSmart / 天禧相关进程。卸载、拦截、服务变更与文件删除均需要你二次确认；删除优先进入回收站。" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</base:BaseUserControl>

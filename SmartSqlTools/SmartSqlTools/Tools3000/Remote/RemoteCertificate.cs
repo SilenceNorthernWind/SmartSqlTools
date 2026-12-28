@@ -45,11 +45,13 @@ namespace SmartSqlTools.Tools3000.Remote
                     // SChannel 无法使用 CertificateRequest 生成的临时 CNG 密钥，
                     // 必须落到持久化密钥容器后再交给 SslStream，否则握手会报
                     // “安全通道没有可用的凭证”(SEC_E_NO_CREDENTIALS)。
+                    // 用当前用户容器而不是机器容器：普通用户无管理员权限时也能完成 TLS，
+                    // 不会每次都降级到 PSK-AES。
                     var pfx = certificate.Export(X509ContentType.Pfx);
                     _certificate = new X509Certificate2(
                         pfx,
                         (string)null,
-                        X509KeyStorageFlags.MachineKeySet |
+                        X509KeyStorageFlags.UserKeySet |
                         X509KeyStorageFlags.PersistKeySet |
                         X509KeyStorageFlags.Exportable);
                 }

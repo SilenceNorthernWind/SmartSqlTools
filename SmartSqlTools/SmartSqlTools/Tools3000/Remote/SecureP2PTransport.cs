@@ -19,6 +19,9 @@ namespace SmartSqlTools.Tools3000.Remote
         public string Cipher { get; set; }
         public string Role { get; set; }
         public string Peer { get; set; }
+
+        /// <summary>审批窗口里的“记住此设备”，默认记住；配对成功后会写入可信设备库。</summary>
+        public bool Remember { get; set; } = true;
     }
 
     /// <summary>
@@ -53,6 +56,9 @@ namespace SmartSqlTools.Tools3000.Remote
         public string Cipher { get; }
 
         public string LocalFingerprint { get; }
+
+        /// <summary>本机持久化设备身份指纹，可信设备库用它识别“同一台电脑”。</summary>
+        public static string LocalDeviceFingerprint => Identity.LoadOrCreate().Fingerprint;
 
         public string RemoteFingerprint { get; }
 
@@ -148,7 +154,7 @@ namespace SmartSqlTools.Tools3000.Remote
                 var certFingerprint = ReadSizedString(stream);
                 var serverPublic = ReadSizedBytes(stream);
 
-                var identity = Identity.Create();
+                var identity = Identity.LoadOrCreate();
                 var clientNonce = RandomBytes(16);
                 var proof = ComputeProof(psk, serverNonce, clientNonce, serverPublic, identity.PublicBlob, certFingerprint);
 
@@ -247,7 +253,7 @@ namespace SmartSqlTools.Tools3000.Remote
                     certFingerprint = CertificateFingerprint(certificate);
                 }
 
-                var identity = Identity.Create();
+                var identity = Identity.LoadOrCreate();
                 var serverNonce = RandomBytes(16);
                 WriteBytes(stream, serverNonce);
                 WriteSizedString(stream, certFingerprint);
@@ -329,16 +335,82 @@ namespace SmartSqlTools.Tools3000.Remote
 
         private sealed class Identity
         {
+            private static readonly object CacheSync = new object();
+            private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("SmartSqlTools.RemoteIdentity.v1");
+            private static Identity _cached;
+
             public byte[] PublicBlob { get; private set; }
             public string Fingerprint { get; private set; }
 
-            public static Identity Create()
+            /// <summary>
+            /// 设备身份持久化：首次生成后保存到 %APPDATA%\SmartSQL\RemoteIdentity.bin（DPAPI 当前用户），
+            /// 之后每次连接复用同一指纹，可信设备库才能在多次会话之间匹配。
+            /// </summary>
+            public static Identity LoadOrCreate()
             {
-                using (var rsa = RSA.Create(2048))
+                lock (CacheSync)
                 {
-                    var parameters = rsa.ExportParameters(false);
-                    var blob = EncodePublicKey(parameters);
-                    return new Identity { PublicBlob = blob, Fingerprint = FingerprintOf(blob) };
+                    if (_cached != null)
+                    {
+                        return _cached;
+                    }
+                    var blob = TryLoad();
+                    if (blob == null || blob.Length < 64)
+                    {
+                        using (var rsa = new RSACryptoServiceProvider(2048))
+                        {
+                            rsa.PersistKeyInCsp = false;
+                            blob = EncodePublicKey(rsa.ExportParameters(false));
+                        }
+                        TrySave(blob);
+                    }
+                    _cached = new Identity { PublicBlob = blob, Fingerprint = FingerprintOf(blob) };
+                    return _cached;
+                }
+            }
+
+            private static string IdentityPath
+            {
+                get
+                {
+                    return Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                        "SmartSQL",
+                        "RemoteIdentity.bin");
+                }
+            }
+
+            private static byte[] TryLoad()
+            {
+                try
+                {
+                    if (!File.Exists(IdentityPath))
+                    {
+                        return null;
+                    }
+                    var protectedBytes = File.ReadAllBytes(IdentityPath);
+                    return ProtectedData.Unprotect(protectedBytes, Entropy, DataProtectionScope.CurrentUser);
+                }
+                catch
+                {
+                    return null;
+                }
+            }
+
+            private static void TrySave(byte[] blob)
+            {
+                try
+                {
+                    var folder = Path.GetDirectoryName(IdentityPath);
+                    if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
+                    {
+                        Directory.CreateDirectory(folder);
+                    }
+                    var protectedBytes = ProtectedData.Protect(blob, Entropy, DataProtectionScope.CurrentUser);
+                    File.WriteAllBytes(IdentityPath, protectedBytes);
+                }
+                catch
+                {
                 }
             }
         }

@@ -69,13 +69,21 @@
                 Text="指纹：-" />
         </StackPanel>
 
-        <CheckBox
-            x:Name="ChkConfirmed"
+        <StackPanel
             Grid.Row="4"
             Margin="0,14,0,0"
-            VerticalAlignment="Top"
-            Content="我已核对两台设备验证码一致，允许本次连接"
-            Foreground="#E6EDF3" />
+            VerticalAlignment="Top">
+            <CheckBox
+                x:Name="ChkConfirmed"
+                Content="我已核对两台设备验证码一致，允许本次连接"
+                Foreground="#E6EDF3" />
+            <CheckBox
+                x:Name="ChkRemember"
+                Margin="0,8,0,0"
+                Content="记住此设备，下次配对后免审批直接控制"
+                Foreground="#9AA5B1"
+                IsChecked="True" />
+        </StackPanel>
 
         <StackPanel
             Grid.Row="5"

@@ -274,6 +274,12 @@ namespace SmartSqlTools.Tools3000.Remote
             RemoteTransfer.SendFiles(paths, Send);
         }
 
+        public void SendFiles(System.Collections.Generic.IEnumerable<string> paths,
+            Action<RemoteTransfer.SendProgress> progress)
+        {
+            RemoteTransfer.SendFiles(paths, Send, progress);
+        }
+
         public void SendAudioControl(bool enable)
         {
             Send(RemoteProtocol.TypeAudioControl, new[] { enable ? (byte)1 : (byte)0 });

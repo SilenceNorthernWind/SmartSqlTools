@@ -763,6 +763,11 @@
                     </Grid>
                 </TabItem>
 
+                <!--  磁盘清理  -->
+                <TabItem Header="磁盘清理">
+                    <local:UcDiskCleanup />
+                </TabItem>
+
                 <!--  远程控制  -->
                 <TabItem Header="远程控制">
                     <ScrollViewer
@@ -820,6 +825,14 @@
                                     Height="26"
                                     Margin="6,0,8,0"
                                     VerticalContentAlignment="Center" />
+                                <TextBlock VerticalAlignment="Center" Text="发现端口" />
+                                <TextBox
+                                    x:Name="TextRemoteDiscoveryPort"
+                                    Width="70"
+                                    Height="26"
+                                    Margin="6,0,12,0"
+                                    VerticalContentAlignment="Center"
+                                    ToolTip="局域网扫描使用的 UDP 端口，默认 18767" />
                                 <Button
                                     Width="64"
                                     Height="26"
@@ -844,17 +857,81 @@
                             </WrapPanel>
                             <TextBlock
                                 x:Name="TextRemoteLocal"
-                                Margin="0,0,0,8"
+                                Margin="0,0,0,6"
                                 FontSize="11"
                                 Foreground="#9aa5b1"
                                 Text="未监听" />
+                            <TextBlock
+                                x:Name="TextRemoteIdentity"
+                                Margin="0,0,0,8"
+                                FontSize="11"
+                                Foreground="#9aa5b1"
+                                Text="本机身份：正在读取..."
+                                TextWrapping="Wrap" />
                             <CheckBox
                                 x:Name="ChkRemoteRequireApproval"
-                                Margin="0,0,0,12"
+                                Margin="0,0,0,8"
                                 Checked="ChkRemoteRequireApproval_Changed"
                                 Content="连接前要求双向审批（核对 6 位验证码）"
                                 Foreground="#9aa5b1"
                                 Unchecked="ChkRemoteRequireApproval_Changed" />
+                            <WrapPanel Margin="0,0,0,8">
+                                <CheckBox
+                                    x:Name="ChkRemoteAutoApprove"
+                                    Margin="0,0,18,0"
+                                    VerticalAlignment="Center"
+                                    Click="ChkRemoteSecurity_Changed"
+                                    Content="可信设备自动直连（配对一次后免审批）"
+                                    Foreground="#9aa5b1" />
+                                <CheckBox
+                                    x:Name="ChkRemoteKvmEdge"
+                                    VerticalAlignment="Center"
+                                    Click="ChkRemoteSecurity_Changed"
+                                    Content="KVM 直控时鼠标碰到本机屏幕边缘自动释放"
+                                    Foreground="#9aa5b1" />
+                            </WrapPanel>
+
+                            <TextBlock
+                                Margin="0,0,0,4"
+                                Foreground="#5c6b77"
+                                Style="{StaticResource TextBlockDefaultBold}"
+                                Text="可信设备（配对成功后自动记住指纹与密钥）" />
+                            <ListBox
+                                x:Name="ListTrustedDevices"
+                                Height="96"
+                                Margin="0,0,0,6"
+                                DisplayMemberPath="Display"
+                                SelectionChanged="ListTrustedDevices_SelectionChanged" />
+                            <WrapPanel Margin="0,0,0,12">
+                                <Button
+                                    Width="92"
+                                    Height="26"
+                                    Click="BtnTrustConnect_Click"
+                                    Content="一键直连"
+                                    Cursor="Hand"
+                                    Style="{StaticResource ButtonPrimary}" />
+                                <Button
+                                    Width="100"
+                                    Height="26"
+                                    Margin="8,0,0,0"
+                                    Click="BtnTrustFill_Click"
+                                    Content="填入连接信息"
+                                    Cursor="Hand" />
+                                <Button
+                                    Width="80"
+                                    Height="26"
+                                    Margin="8,0,0,0"
+                                    Click="BtnTrustRemove_Click"
+                                    Content="移除信任"
+                                    Cursor="Hand" />
+                                <Button
+                                    Width="60"
+                                    Height="26"
+                                    Margin="8,0,0,0"
+                                    Click="BtnTrustRefresh_Click"
+                                    Content="刷新"
+                                    Cursor="Hand" />
+                            </WrapPanel>
 
                             <TextBlock
                                 Margin="0,0,0,6"
@@ -892,6 +969,23 @@
                                     Cursor="Hand"
                                     Style="{StaticResource ButtonPrimary}" />
                             </WrapPanel>
+                            <WrapPanel Margin="0,0,0,8">
+                                <ComboBox
+                                    x:Name="CboRemoteDiscovered"
+                                    Width="380"
+                                    Height="26"
+                                    DisplayMemberPath="Display"
+                                    SelectionChanged="CboRemoteDiscovered_SelectionChanged"
+                                    ToolTip="同一网段内运行 SmartSqlTools 被控端的设备；选择后自动填入地址与端口" />
+                                <Button
+                                    x:Name="BtnRemoteScan"
+                                    Width="100"
+                                    Height="26"
+                                    Margin="8,0,0,0"
+                                    Click="BtnRemoteScan_Click"
+                                    Content="扫描局域网"
+                                    Cursor="Hand" />
+                            </WrapPanel>
                             <TextBlock
                                 x:Name="TextRemoteStatus"
                                 Margin="0,0,0,12"
@@ -908,7 +1002,7 @@
                                 Margin="0,0,0,6"
                                 FontSize="11"
                                 Foreground="#9aa5b1"
-                                Text="• 传输层使用 SecureP2PTransport：预共享密钥 PSK + SslStream（TLS 1.2）；系统 SChannel 不可用时自动降级为 PSK 派生的 AES-256-CBC，仍然有身份校验。&#10;• 每个协议帧带 Magic(SST1) + Version + Length + HMAC-SHA256，密钥由 PSK 与随机数派生，明文 TCP 不再使用。&#10;• 首次配对交换 RSA 公钥指纹与 TLS 证书指纹，两端显示同一个 6 位验证码，需人工核对确认。&#10;• Require approval 为双向审批，且升级为加密通道内交换（双方都发送决定、都读取对方决定）。&#10;• 剪贴板文本、图片、文件双向同步；收到的文件保存到 下载\SmartSqlTools接收。&#10;• 被控端多显示器布局自动同步，鼠标移到画面左右边缘可切换到相邻屏幕。&#10;• 可开关系统声音回传（WASAPI 环回），声音跟随被控端当前播放。&#10;• 被控端连按 5 次 Esc 立即断开；控制端 Ctrl+Alt+Q 全局断开并回到本机。&#10;• 被控端进入 UAC/锁屏安全桌面时自动断开并返回本机；以管理员运行时才能控制管理员窗口。" />
+                                Text="• 传输层使用 SecureP2PTransport：预共享密钥 PSK + SslStream（TLS 1.2）；系统 SChannel 不可用时自动降级为 PSK 派生的 AES-256-CBC，仍然有身份校验。&#10;• 每个协议帧带 Magic(SST1) + Version + Length + HMAC-SHA256，密钥由 PSK 与随机数派生，明文 TCP 不再使用。&#10;• 首次配对交换持久化设备指纹与 TLS 证书指纹，两端显示同一个 6 位验证码；核对并勾选“记住此设备”后写入可信设备库（密钥用 DPAPI 加密），下次命中指纹直接放行，实现 Oink 式配对后直控。&#10;• 控制端 Ctrl+Alt+K 开启 KVM 直控：本机键盘、鼠标按键与滚轮直接转发到被控端，鼠标按本机虚拟桌面映射被控端所有显示器；Ctrl+Alt+Q 或鼠标碰到本机屏幕左右边缘释放。&#10;• 剪贴板文本、图片、文件双向同步；收到的文件保存到 下载\SmartSqlTools接收，并自动放入剪贴板。&#10;• 控制端可把文件或整个文件夹拖入窗口发送，保留目录结构并显示进度。&#10;• 被控端多显示器布局自动同步，窗口模式下鼠标移到画面左右边缘可切换到相邻屏幕。&#10;• 可开关系统声音回传（WASAPI 环回），声音跟随被控端当前播放。&#10;• 被控端连按 5 次 Esc 立即断开；控制端 Ctrl+Alt+Q 全局断开并回到本机。&#10;• 被控端进入 UAC/锁屏安全桌面时自动断开并返回本机；以管理员运行时才能控制管理员窗口。" />
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
@@ -1280,6 +1374,28 @@
                                     Margin="6,0,0,0"
                                     VerticalContentAlignment="Center" />
                             </WrapPanel>
+
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                Foreground="#5c6b77"
+                                Style="{StaticResource TextBlockDefaultBold}"
+                                Text="资源管理器集成" />
+                            <WrapPanel Margin="0,0,0,4">
+                                <CheckBox
+                                    x:Name="ChkCfgShellIntegration"
+                                    Margin="0,0,18,0"
+                                    VerticalAlignment="Center"
+                                    Content="文件夹 / 磁盘右键菜单添加“用 SmartSqlTools 搜索此位置”" />
+                                <CheckBox
+                                    x:Name="ChkCfgShellPreview"
+                                    VerticalAlignment="Center"
+                                    Content="文件右键菜单添加“用 SmartSqlTools 预览”" />
+                            </WrapPanel>
+                            <TextBlock
+                                Margin="0,0,0,10"
+                                FontSize="11"
+                                Foreground="#9aa5b1"
+                                Text="参考 PowerToys Shell 扩展：只写 HKCU\Software\Classes 下本程序自己的键，取消勾选会完整删除；无需注册 COM DLL，卸载不留残余。" />
 
                             <TextBlock
                                 Margin="0,0,0,6"

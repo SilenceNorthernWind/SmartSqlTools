@@ -60,8 +60,18 @@ namespace SmartSqlTools
             {
                 StartupManager.SetEnabled(config.StartWithWindows);
             }
+            try
+            {
+                // 参考 PowerToys：只维护 HKCU 下自己的谓词，启动时按设置对齐注册表。
+                ShellIntegrationService.Apply(config.ShellIntegrationEnabled, config.ShellPreviewVerbEnabled);
+            }
+            catch
+            {
+            }
             var minimized = HasArgument(args, StartupManager.MinimizedArgument) || config.StartMinimized;
-            var showLauncher = HasArgument(args, "--launcher");
+            var launcherPath = GetOption(args, "--launcher-path");
+            var previewPath = GetOption(args, "--preview");
+            var showLauncher = HasArgument(args, "--launcher") || !string.IsNullOrWhiteSpace(launcherPath);
             var window = new MainWindow { StartHidden = minimized };
             if (minimized)
             {
@@ -72,13 +82,41 @@ namespace SmartSqlTools
             window.Show();
             if (showLauncher)
             {
-                Dispatcher.BeginInvoke(new Action(window.OpenLauncher), DispatcherPriority.ApplicationIdle);
+                Dispatcher.BeginInvoke(new Action(() => window.OpenLauncher(launcherPath)), DispatcherPriority.ApplicationIdle);
+            }
+            if (!string.IsNullOrWhiteSpace(previewPath))
+            {
+                Dispatcher.BeginInvoke(new Action(() => window.OpenPreview(previewPath)), DispatcherPriority.ApplicationIdle);
             }
         }
 
         private static bool HasArgument(string[] args, string value)
         {
             return args != null && args.Any(x => string.Equals((x ?? string.Empty).Trim(), value, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// 读取 --name value / --name=value；值可以包含空格。
+        /// </summary>
+        private static string GetOption(string[] args, string name)
+        {
+            if (args == null)
+            {
+                return null;
+            }
+            for (var i = 0; i < args.Length; i++)
+            {
+                var arg = (args[i] ?? string.Empty).Trim();
+                if (string.Equals(arg, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i + 1 < args.Length ? args[i + 1] : null;
+                }
+                if (arg.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase))
+                {
+                    return arg.Substring(name.Length + 1).Trim('"');
+                }
+            }
+            return null;
         }
 
         private static string PipeName
@@ -95,7 +133,8 @@ namespace SmartSqlTools
                     client.Connect(2000);
                     using (var writer = new StreamWriter(client, Encoding.UTF8))
                     {
-                        writer.Write(string.Join(" ", args ?? new string[0]));
+                        // 用单元分隔符保留含空格的路径；旧实例仍兼容空格分隔。
+                        writer.Write(string.Join("\u001f", args ?? new string[0]));
                         writer.Flush();
                     }
                 }
@@ -141,15 +180,24 @@ namespace SmartSqlTools
 
         private void HandleSecondInstance(string message)
         {
-            var args = (message ?? string.Empty).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var args = (message ?? string.Empty).Contains("\u001f")
+                ? (message ?? string.Empty).Split(new[] { '\u001f' }, StringSplitOptions.RemoveEmptyEntries)
+                : (message ?? string.Empty).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             var window = MainWindow as MainWindow;
             if (window == null)
             {
                 return;
             }
-            if (HasArgument(args, "--launcher"))
+            var launcherPath = GetOption(args, "--launcher-path");
+            var previewPath = GetOption(args, "--preview");
+            if (!string.IsNullOrWhiteSpace(previewPath))
             {
-                window.OpenLauncher();
+                window.OpenPreview(previewPath);
+                return;
+            }
+            if (HasArgument(args, "--launcher") || !string.IsNullOrWhiteSpace(launcherPath))
+            {
+                window.OpenLauncher(launcherPath);
                 return;
             }
             if (HasArgument(args, StartupManager.MinimizedArgument))

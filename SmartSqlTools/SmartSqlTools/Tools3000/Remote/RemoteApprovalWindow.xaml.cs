@@ -7,9 +7,12 @@ namespace SmartSqlTools.Tools3000.Remote
     /// </summary>
     public partial class RemoteApprovalWindow : Window
     {
+        private readonly RemoteApprovalInfo _info;
+
         public RemoteApprovalWindow(RemoteApprovalInfo info)
         {
             InitializeComponent();
+            _info = info;
             if (info != null)
             {
                 TextTitle.Text = string.Equals(info.Role, "host", System.StringComparison.OrdinalIgnoreCase)
@@ -29,6 +32,10 @@ namespace SmartSqlTools.Tools3000.Remote
                 MessageBox.Show(this, "请先核对两台设备的验证码并勾选确认。", "远程配对",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
+            }
+            if (_info != null)
+            {
+                _info.Remember = ChkRemember.IsChecked == true;
             }
             DialogResult = true;
         }

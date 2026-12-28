@@ -38,18 +38,20 @@ namespace SmartSqlTools.Tools3000
         private LauncherSort _sort = LauncherSort.Relevance;
         private bool _built;
         private bool _closing;
+        private string _initialQuery;
 
         /// <summary>
         /// 使用跨窗口共享的文件索引缓存；探针/测试可设为 false 以注入自定义数据。
         /// </summary>
         public bool UseSharedIndex { get; set; } = true;
 
-        public LauncherWindow(SQLiteHelper helper, Action<string> actionHandler)
+        public LauncherWindow(SQLiteHelper helper, Action<string> actionHandler, string initialQuery = null)
         {
             InitializeComponent();
             _helper = helper;
             _actionHandler = actionHandler;
             _config = Tools3000ConfigService.Load();
+            _initialQuery = initialQuery;
 
             _debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(90) };
             _debounce.Tick += Debounce_Tick;
@@ -67,9 +69,15 @@ namespace SmartSqlTools.Tools3000
 
             BuildTypeChips();
             LauncherThemeHelper.Apply(this, LauncherThemeHelper.ResolveIsDark(_config.LauncherTheme));
+            ThemeWatcher.EnsureStarted();
+            ThemeWatcher.Changed += ThemeWatcher_Changed;
             PreviewKeyDown += LauncherWindow_PreviewKeyDown;
             Deactivated += LauncherWindow_Deactivated;
-            Closing += (s, e) => _closing = true;
+            Closing += (s, e) =>
+            {
+                _closing = true;
+                ThemeWatcher.Changed -= ThemeWatcher_Changed;
+            };
             Loaded += LauncherWindow_Loaded;
             SourceInitialized += (s, e) => LauncherWindowVisuals.TryEnableRoundedCorners(this);
         }
@@ -124,7 +132,12 @@ namespace SmartSqlTools.Tools3000
                 }
             }
 
-            Fill(string.Empty);
+            if (!string.IsNullOrWhiteSpace(_initialQuery))
+            {
+                SearchBox.Text = _initialQuery.Trim();
+                SearchBox.CaretIndex = SearchBox.Text.Length;
+            }
+            Fill(SearchBox.Text);
             SearchBox.Focus();
             Activate();
             PlayShowAnimation();
@@ -154,6 +167,34 @@ namespace SmartSqlTools.Tools3000
         {
             _config.LauncherTheme = string.IsNullOrWhiteSpace(setting) ? LauncherThemeHelper.System : setting;
             LauncherThemeHelper.Apply(this, LauncherThemeHelper.ResolveIsDark(_config.LauncherTheme));
+        }
+
+        /// <summary>
+        /// 右键菜单 / 第二实例再次打开时更新预填查询。
+        /// </summary>
+        public void ApplyInitialQuery(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                return;
+            }
+            _initialQuery = query;
+            SearchBox.Text = query.Trim();
+            SearchBox.CaretIndex = SearchBox.Text.Length;
+            if (_built)
+            {
+                Fill(SearchBox.Text);
+            }
+            SearchBox.Focus();
+        }
+
+        private void ThemeWatcher_Changed(object sender, bool dark)
+        {
+            if (_closing || !string.Equals(_config.LauncherTheme, LauncherThemeHelper.System, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            LauncherThemeHelper.Apply(this, dark);
         }
 
         private void PositionWindow()        {

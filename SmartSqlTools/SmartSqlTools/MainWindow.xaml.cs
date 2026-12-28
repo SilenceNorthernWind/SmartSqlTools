@@ -144,15 +144,33 @@ namespace SmartSqlTools
             Topmost = false;
         }
 
-        public void OpenLauncher()
+        public void OpenLauncher(string query = null)
         {
             if (!IsLoaded)
             {
-                Dispatcher.BeginInvoke(new Action(OpenLauncher), DispatcherPriority.Loaded);
+                Dispatcher.BeginInvoke(new Action(() => OpenLauncher(query)), DispatcherPriority.Loaded);
                 return;
             }
             UcTools3000View.EnsureInitialized();
-            UcTools3000View.InvokeExternalAction("launcher");
+            UcTools3000View.InvokeExternalAction("launcher", query);
+        }
+
+        /// <summary>
+        /// 资源管理器右键菜单 --preview 入口。
+        /// </summary>
+        public void OpenPreview(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return;
+            }
+            if (!IsLoaded)
+            {
+                Dispatcher.BeginInvoke(new Action(() => OpenPreview(path)), DispatcherPriority.Loaded);
+                return;
+            }
+            UcTools3000View.EnsureInitialized();
+            UcTools3000View.InvokeExternalAction("preview", path);
         }
 
         private void EnsureToolsInitialized()
@@ -517,6 +535,19 @@ namespace SmartSqlTools
             ShowDock(DockUcTools3000);
         }
 
+        private void MenuSystemManager_Selected(object sender, RoutedEventArgs e)
+        {
+            if (!IsLoaded)
+            {
+                return;
+            }
+            ShowDock(DockUcSystemManager);
+            if (UcSystemManagerView != null)
+            {
+                UcSystemManagerView.EnsureActivated();
+            }
+        }
+
         /// <summary>
         /// 只显示指定内容面板。
         /// </summary>
@@ -535,6 +566,9 @@ namespace SmartSqlTools
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             DockUcTools3000.Visibility = ReferenceEquals(target, DockUcTools3000)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            DockUcSystemManager.Visibility = ReferenceEquals(target, DockUcSystemManager)
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         }

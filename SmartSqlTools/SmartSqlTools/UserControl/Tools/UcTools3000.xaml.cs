@@ -465,6 +465,8 @@ namespace SmartSqlTools.UserControl
                 ChkMinimizeToTray.IsChecked = _config.MinimizeToTray;
                 ChkCloseToTray.IsChecked = _config.CloseToTray;
                 ChkShowTrayIcon.IsChecked = _config.ShowTrayIcon;
+                ChkCfgShellIntegration.IsChecked = _config.ShellIntegrationEnabled;
+                ChkCfgShellPreview.IsChecked = _config.ShellPreviewVerbEnabled;
 
                 ChkCfgContentIndex.IsChecked = _config.ContentIndexEnabled;
                 ChkContentIndex.IsChecked = _config.ContentIndexEnabled;
@@ -568,6 +570,11 @@ namespace SmartSqlTools.UserControl
             {
                 _config.RemotePort = remotePort;
             }
+            if (int.TryParse((TextRemoteDiscoveryPort.Text ?? string.Empty).Trim(), out var discoveryPort) &&
+                discoveryPort >= 1024 && discoveryPort <= 65535)
+            {
+                _config.RemoteDiscoveryPort = discoveryPort;
+            }
             if (!string.IsNullOrWhiteSpace((TextRemotePsk.Text ?? string.Empty).Trim()))
             {
                 _config.RemotePsk = TextRemotePsk.Text.Trim();
@@ -593,6 +600,8 @@ namespace SmartSqlTools.UserControl
             _config.MinimizeToTray = ChkMinimizeToTray.IsChecked == true;
             _config.CloseToTray = ChkCloseToTray.IsChecked == true;
             _config.ShowTrayIcon = ChkShowTrayIcon.IsChecked == true;
+            _config.ShellIntegrationEnabled = ChkCfgShellIntegration.IsChecked == true;
+            _config.ShellPreviewVerbEnabled = ChkCfgShellPreview.IsChecked == true;
 
             if (_config.StartWithWindows != StartupManager.IsEnabled)
             {
@@ -607,6 +616,14 @@ namespace SmartSqlTools.UserControl
             }
 
             Tools3000ConfigService.Save(_config);
+            try
+            {
+                ShellIntegrationService.Apply(_config.ShellIntegrationEnabled, _config.ShellPreviewVerbEnabled);
+            }
+            catch (Exception ex)
+            {
+                Oops.God("写入资源管理器右键菜单失败：" + ex.Message);
+            }
             TextFileRoot.Text = Tools3000ConfigService.ExpandPath(_config.FileIndexRoot);
             TextShotRoot.Text = Tools3000ConfigService.ExpandPath(_config.ScreenshotRoot);
             TextDbPath.Text = Tools3000ConfigService.ExpandPath(_config.LocalDbPath);
@@ -739,13 +756,154 @@ namespace SmartSqlTools.UserControl
             TextRemotePsk.Text = string.IsNullOrWhiteSpace(_config.RemotePsk) ? GeneratePsk() : _config.RemotePsk;
             TextRemoteConnectPort.Text = _config.RemotePort.ToString();
             TextRemoteConnectPsk.Text = TextRemotePsk.Text;
+            TextRemoteDiscoveryPort.Text = _config.RemoteDiscoveryPort.ToString();
             TextRemoteLocal.Text = "未监听";
             TextRemoteStatus.Text = "未连接";
 
             _suppressConfigEvents = true;
             ChkRemoteRequireApproval.IsChecked = _config.RemoteRequireApproval;
+            ChkRemoteAutoApprove.IsChecked = _config.RemoteAutoApproveTrusted;
+            ChkRemoteKvmEdge.IsChecked = _config.RemoteKvmEdgeEnabled;
             _suppressConfigEvents = false;
+            UpdateRemoteIdentityText();
+            RefreshTrustedDevices();
             UpdateAdminBanner();
+        }
+
+        private void UpdateRemoteIdentityText()
+        {
+            try
+            {
+                var fingerprint = SecureP2PTransport.LocalDeviceFingerprint;
+                var shortFingerprint = string.IsNullOrEmpty(fingerprint)
+                    ? "未知"
+                    : fingerprint.Substring(0, Math.Min(16, fingerprint.Length)) + "…";
+                TextRemoteIdentity.Text =
+                    "本机身份：" + Environment.MachineName + " · 指纹 " + shortFingerprint +
+                    "（首次连接核对 6 位验证码并勾选“记住此设备”后，双方都会记住该指纹）";
+            }
+            catch (Exception ex)
+            {
+                TextRemoteIdentity.Text = "本机身份：读取失败 " + ex.Message;
+            }
+        }
+
+        private void RefreshTrustedDevices()
+        {
+            if (ListTrustedDevices == null)
+            {
+                return;
+            }
+            try
+            {
+                ListTrustedDevices.ItemsSource = RemoteTrustStore.GetEntries();
+            }
+            catch
+            {
+                ListTrustedDevices.ItemsSource = null;
+            }
+        }
+
+        private void ChkRemoteSecurity_Changed(object sender, RoutedEventArgs e)
+        {
+            if (!_loaded || _suppressConfigEvents || _config == null)
+            {
+                return;
+            }
+            _config.RemoteAutoApproveTrusted = ChkRemoteAutoApprove.IsChecked == true;
+            _config.RemoteKvmEdgeEnabled = ChkRemoteKvmEdge.IsChecked == true;
+            Tools3000ConfigService.Save(_config);
+            if (_remoteHost != null)
+            {
+                _remoteHost.AutoApproveTrusted = _config.RemoteAutoApproveTrusted;
+            }
+        }
+
+        private void ListTrustedDevices_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var entry = ListTrustedDevices.SelectedItem as RemoteTrustEntry;
+            if (entry == null)
+            {
+                return;
+            }
+            if (!entry.IsHostRole)
+            {
+                TextRemoteHost.Text = entry.Host;
+                if (entry.Port > 0)
+                {
+                    TextRemoteConnectPort.Text = entry.Port.ToString();
+                }
+                if (!string.IsNullOrWhiteSpace(entry.Psk))
+                {
+                    TextRemoteConnectPsk.Text = entry.Psk;
+                }
+                TextRemoteStatus.Text = "已选择可信设备：" + entry.Host + ":" + entry.Port + "，可直接一键直连";
+            }
+            else
+            {
+                TextRemoteStatus.Text = "该记录是曾来控本机的设备：" + entry.Host +
+                                        "；如需反向连接，请填写对方的监听地址和密钥。";
+            }
+        }
+
+        private void BtnTrustRefresh_Click(object sender, RoutedEventArgs e)
+        {
+            RefreshTrustedDevices();
+        }
+
+        private void BtnTrustFill_Click(object sender, RoutedEventArgs e)
+        {
+            var entry = ListTrustedDevices.SelectedItem as RemoteTrustEntry;
+            if (entry == null)
+            {
+                TextRemoteStatus.Text = "请先在可信设备列表里选择一台设备";
+                return;
+            }
+            ListTrustedDevices_SelectionChanged(ListTrustedDevices, null);
+        }
+
+        private void BtnTrustConnect_Click(object sender, RoutedEventArgs e)
+        {
+            var entry = ListTrustedDevices.SelectedItem as RemoteTrustEntry;
+            if (entry == null)
+            {
+                TextRemoteStatus.Text = "请先在可信设备列表里选择一台设备";
+                return;
+            }
+            if (entry.IsHostRole || string.IsNullOrWhiteSpace(entry.Psk) || entry.Port <= 0)
+            {
+                ListTrustedDevices_SelectionChanged(ListTrustedDevices, null);
+                TextRemoteStatus.Text = "该记录没有可直接使用的监听地址或密钥，请补充连接信息后再连接";
+                return;
+            }
+            TextRemoteHost.Text = entry.Host;
+            TextRemoteConnectPort.Text = entry.Port.ToString();
+            TextRemoteConnectPsk.Text = entry.Psk;
+            ConnectRemote(entry.Host, entry.Port, entry.Psk);
+        }
+
+        private void BtnTrustRemove_Click(object sender, RoutedEventArgs e)
+        {
+            var entry = ListTrustedDevices.SelectedItem as RemoteTrustEntry;
+            if (entry == null)
+            {
+                TextRemoteStatus.Text = "请先选择要移除的可信设备";
+                return;
+            }
+            var confirm = MessageBox.Show(
+                Window.GetWindow(this),
+                "移除可信设备“" + (string.IsNullOrWhiteSpace(entry.Name) ? entry.Host : entry.Name) +
+                "”后，下次连接需要重新核对验证码。是否继续？",
+                "移除可信设备",
+                MessageBoxButton.OKCancel,
+                MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.OK)
+            {
+                return;
+            }
+            RemoteTrustStore.Forget(entry);
+            RefreshTrustedDevices();
+            TextRemoteStatus.Text = "已移除可信设备";
         }
 
         private void UpdateAdminBanner()
@@ -764,6 +922,12 @@ namespace SmartSqlTools.UserControl
             }
             _config.RemoteRequireApproval = ChkRemoteRequireApproval.IsChecked == true;
             Tools3000ConfigService.Save(_config);
+            if (_remoteHost != null)
+            {
+                _remoteHost.ApprovalHandler = _config.RemoteRequireApproval
+                    ? (Func<RemoteApprovalInfo, bool>)ShowRemoteApproval
+                    : null;
+            }
         }
 
         private bool ShowRemoteApproval(RemoteApprovalInfo info)
@@ -1266,12 +1430,22 @@ namespace SmartSqlTools.UserControl
                 TextRemotePsk.Text = psk;
                 TextRemoteConnectPsk.Text = psk;
             }
+            int discoveryPort;
+            if (!int.TryParse((TextRemoteDiscoveryPort.Text ?? string.Empty).Trim(), out discoveryPort) ||
+                discoveryPort < 1024 || discoveryPort > 65535)
+            {
+                TextRemoteStatus.Text = "发现端口需在 1024-65535 之间";
+                return;
+            }
 
             _config.RemotePort = port;
             _config.RemotePsk = psk;
+            _config.RemoteDiscoveryPort = discoveryPort;
             Tools3000ConfigService.Save(_config);
 
             _remoteHost = new RemoteHostServer(port, psk);
+            _remoteHost.AutoApproveTrusted = _config.RemoteAutoApproveTrusted;
+            _remoteHost.DiscoveryPort = discoveryPort;
             _remoteHost.StatusChanged += RemoteHost_StatusChanged;
             if (_config.RemoteRequireApproval)
             {
@@ -1294,8 +1468,64 @@ namespace SmartSqlTools.UserControl
             TextRemoteConnectPort.Text = port.ToString();
             TextRemoteConnectPsk.Text = psk;
             var addresses = GetLocalIPv4List();
-            TextRemoteLocal.Text = "监听中 · " + string.Join(" / ", addresses.Select(ip => ip + ":" + port)) + " · 密钥 " + psk;
-            TextRemoteStatus.Text = "被控端已就绪，等待连接";
+            TextRemoteLocal.Text = "监听中 · " + string.Join(" / ", addresses.Select(ip => ip + ":" + port)) +
+                                   " · 发现端口 UDP " + discoveryPort + " · 密钥 " + psk;
+            TextRemoteStatus.Text = "被控端已就绪，等待连接（同一网段可在控制端点“扫描局域网”）";
+        }
+
+        private async void BtnRemoteScan_Click(object sender, RoutedEventArgs e)
+        {
+            int discoveryPort;
+            if (!int.TryParse((TextRemoteDiscoveryPort.Text ?? string.Empty).Trim(), out discoveryPort) ||
+                discoveryPort < 1024 || discoveryPort > 65535)
+            {
+                TextRemoteStatus.Text = "发现端口需在 1024-65535 之间";
+                return;
+            }
+            _config.RemoteDiscoveryPort = discoveryPort;
+            Tools3000ConfigService.Save(_config);
+
+            BtnRemoteScan.IsEnabled = false;
+            TextRemoteStatus.Text = "正在扫描局域网（UDP " + discoveryPort + "）...";
+            try
+            {
+                var list = await Task.Run(() =>
+                    RemoteDiscoveryService.Discover(discoveryPort, TimeSpan.FromSeconds(1.8)));
+                CboRemoteDiscovered.ItemsSource = list;
+                if (list.Count == 0)
+                {
+                    TextRemoteStatus.Text = "未发现设备：请确认对方已启动被控端，且 Windows 防火墙放行 UDP " +
+                                            discoveryPort + "；也可以直接填写对方 IP。";
+                }
+                else
+                {
+                    CboRemoteDiscovered.SelectedIndex = 0;
+                    TextRemoteStatus.Text = "发现 " + list.Count +
+                                            " 台设备，选择后自动填入地址与端口（首次连接仍需核对验证码）。";
+                }
+            }
+            catch (Exception ex)
+            {
+                TextRemoteStatus.Text = "扫描失败：" + ex.Message;
+            }
+            finally
+            {
+                BtnRemoteScan.IsEnabled = true;
+            }
+        }
+
+        private void CboRemoteDiscovered_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var info = CboRemoteDiscovered.SelectedItem as RemoteDiscoveryInfo;
+            if (info == null)
+            {
+                return;
+            }
+            TextRemoteHost.Text = info.Address;
+            TextRemoteConnectPort.Text = info.Port.ToString();
+            TextRemoteStatus.Text = "已选择 " + (string.IsNullOrWhiteSpace(info.Name) ? info.Address : info.Name) +
+                                    "（" + info.Address + ":" + info.Port +
+                                    "）；请输入与被控端一致的预共享密钥，首次连接会核对验证码。";
         }
 
         private void BtnRemoteStop_Click(object sender, RoutedEventArgs e)
@@ -1337,6 +1567,11 @@ namespace SmartSqlTools.UserControl
                 return;
             }
 
+            ConnectRemote(host, port, psk);
+        }
+
+        private void ConnectRemote(string host, int port, string psk)
+        {
             _config.RemotePort = port;
             _config.RemotePsk = psk;
             Tools3000ConfigService.Save(_config);
@@ -1346,11 +1581,16 @@ namespace SmartSqlTools.UserControl
                 _remoteViewer.Activate();
                 return;
             }
-            _remoteViewer = new RemoteViewerWindow(host, port, psk, _config.RemoteRequireApproval);
+            _remoteViewer = new RemoteViewerWindow(
+                host, port, psk,
+                _config.RemoteRequireApproval,
+                _config.RemoteAutoApproveTrusted,
+                _config.RemoteKvmEdgeEnabled);
             _remoteViewer.Closed += (s, args) =>
             {
                 _remoteViewer = null;
                 TextRemoteStatus.Text = "未连接";
+                RefreshTrustedDevices();
             };
             _remoteViewer.Show();
             TextRemoteStatus.Text = "正在连接 " + host + ":" + port;
@@ -2358,24 +2598,25 @@ namespace SmartSqlTools.UserControl
         /// <summary>
         /// 供托盘菜单/单实例唤起调用；未加载时先完成初始化。
         /// </summary>
-        public void InvokeExternalAction(string action)
+        public void InvokeExternalAction(string action, string argument = null)
         {
             if (!_loaded)
             {
                 UcTools3000_Loaded(this, new RoutedEventArgs());
             }
-            HandleModuleAction(action);
+            HandleModuleAction(action, argument);
         }
 
-        private void ShowLauncher()
+        private void ShowLauncher(string initialQuery = null)
         {
             if (_launcher != null && _launcher.IsVisible)
             {
+                _launcher.ApplyInitialQuery(initialQuery);
                 _launcher.Activate();
                 _launcher.SearchBox.Focus();
                 return;
             }
-            _launcher = new LauncherWindow(_helper, HandleModuleAction);
+            _launcher = new LauncherWindow(_helper, HandleModuleAction, initialQuery);
             _launcher.Closed += (s, e) =>
             {
                 if (ReferenceEquals(_launcher, s))
@@ -2401,10 +2642,18 @@ namespace SmartSqlTools.UserControl
 
         private void HandleModuleAction(string action)
         {
+            HandleModuleAction(action, null);
+        }
+
+        private void HandleModuleAction(string action, string argument)
+        {
             switch ((action ?? string.Empty).Trim().ToLowerInvariant())
             {
                 case "launcher":
-                    ShowLauncher();
+                    ShowLauncher(argument);
+                    break;
+                case "preview":
+                    FilePreviewWindow.ShowPreview(Window.GetWindow(this), argument);
                     break;
                 case "capture":
                     RunCaptureFlow();
@@ -2422,17 +2671,20 @@ namespace SmartSqlTools.UserControl
                     SelectTab(3);
                     break;
                 case "transfer":
-                    SelectTab(6);
+                    SelectTab(7);
                     if (ChkTransferEnabled.IsChecked != true)
                     {
                         ChkTransferEnabled.IsChecked = true;
                     }
                     break;
+                case "cleanup":
+                    SelectTab(5);
+                    break;
                 case "gesture":
                     OpenGestureSettings();
                     break;
                 case "settings":
-                    SelectTab(7);
+                    SelectTab(8);
                     break;
             }
         }

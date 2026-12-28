@@ -26,6 +26,7 @@ namespace SmartSqlTools.Tools3000.Remote
         private TcpClient _client;
         private RemoteChannel _channel;
         private SecureP2PTransport _transport;
+        private RemoteDiscoveryResponder _discovery;
         private Thread _acceptThread;
         private IntPtr _hook;
         private NativeMethods.LowLevelKeyboardProc _hookProc;
@@ -44,6 +45,14 @@ namespace SmartSqlTools.Tools3000.Remote
         /// UI 层需要把回调切回 Dispatcher 线程再弹窗。
         /// </summary>
         public Func<RemoteApprovalInfo, bool> ApprovalHandler { get; set; }
+
+        /// <summary>
+        /// 可信设备库里的对端可以直接建立会话，不再弹审批框（参考 Oink 的配对后直控）。
+        /// </summary>
+        public bool AutoApproveTrusted { get; set; } = true;
+
+        /// <summary>局域网发现 UDP 端口，0 或非法值表示不广播。</summary>
+        public int DiscoveryPort { get; set; } = 18767;
 
         public RemoteHostServer(int port, string psk)
         {
@@ -82,6 +91,7 @@ namespace SmartSqlTools.Tools3000.Remote
                 _listener.Start();
                 _running = true;
                 InstallEscapeHook();
+                StartDiscovery();
                 _acceptThread = new Thread(AcceptLoop) { IsBackground = true, Name = "SmartSqlToolsRemoteAccept" };
                 _acceptThread.Start();
                 Raise($"已监听 {Endpoint}");
@@ -117,6 +127,7 @@ namespace SmartSqlTools.Tools3000.Remote
             {
             }
             UninstallEscapeHook();
+            StopDiscovery();
             CloseClient();
             try
             {
@@ -140,6 +151,38 @@ namespace SmartSqlTools.Tools3000.Remote
         public void Dispose()
         {
             Stop();
+        }
+
+        private void StartDiscovery()
+        {
+            StopDiscovery();
+            var responder = new RemoteDiscoveryResponder(
+                DiscoveryPort, _port, SecureP2PTransport.LocalDeviceFingerprint);
+            string error;
+            if (responder.Start(out error))
+            {
+                _discovery = responder;
+            }
+            else
+            {
+                Raise("局域网发现未启用：" + error);
+            }
+        }
+
+        private void StopDiscovery()
+        {
+            var discovery = _discovery;
+            _discovery = null;
+            if (discovery != null)
+            {
+                try
+                {
+                    discovery.Dispose();
+                }
+                catch
+                {
+                }
+            }
         }
 
         private void AcceptLoop()
@@ -191,8 +234,17 @@ namespace SmartSqlTools.Tools3000.Remote
 
                 var endpoint = (IPEndPoint)client.Client.RemoteEndPoint;
                 var approval = BuildApprovalInfo("host", endpoint.Address + ":" + endpoint.Port, transport);
+                var trusted = RemoteTrustStore.IsTrusted(transport.RemoteFingerprint);
                 var handler = ApprovalHandler;
-                var allow = handler == null || SafeApprove(handler, approval);
+                bool allow;
+                if (trusted && AutoApproveTrusted)
+                {
+                    allow = true;
+                }
+                else
+                {
+                    allow = handler == null || SafeApprove(handler, approval);
+                }
 
                 // 双向审批在加密通道内交换：双方都发送自己的决定，再读取对方决定。
                 channel.Write(RemoteProtocol.TypeApprovalResult, new[] { (byte)(allow ? 1 : 0) });
@@ -207,13 +259,30 @@ namespace SmartSqlTools.Tools3000.Remote
                     return;
                 }
 
+                // 首次人工核对验证码并勾选“记住此设备”后，写入可信设备库。
+                if (!trusted && handler != null && approval.Remember)
+                {
+                    RemoteTrustStore.Remember(
+                        transport.RemoteFingerprint,
+                        "远程设备 " + endpoint.Address,
+                        endpoint.Address.ToString(),
+                        0,
+                        _psk,
+                        "host");
+                }
+                else if (trusted)
+                {
+                    RemoteTrustStore.Touch(transport.RemoteFingerprint, "host");
+                }
+
                 lock (_sync)
                 {
                     _client = client;
                     _transport = transport;
                     _channel = channel;
                 }
-                Raise($"已连接：{endpoint.Address} · {transport.Cipher} · 验证码 {transport.VerificationCode}");
+                Raise((trusted && AutoApproveTrusted ? "可信设备直连：" : "已连接：") +
+                      $"{endpoint.Address} · {transport.Cipher} · 验证码 {transport.VerificationCode}");
 
                 var bounds = Capture.ScreenCaptureService.GetVirtualScreenBounds();
                 var info = new byte[16];
